@@ -18,11 +18,11 @@ import webkit_container
 class Readiness(unittest.TestCase):
     def test_native_readiness_lists_real_missing_ports_and_never_claims_runtime(self):
         plan=webkit_ci.plan(ROOT)
-        self.assertFalse(plan['ready'])
-        self.assertEqual(plan['build_status'],'blocked')
+        self.assertTrue(plan['ready'])
+        self.assertEqual(plan['build_status'],'ready')
         self.assertFalse(plan['runtime_tested'])
-        self.assertIn('epoxy',plan['missing_modules'])
-        self.assertIn('egl',plan['missing_modules']) # Public SDK cannot yet build Mesa.
+        self.assertNotIn('epoxy',plan['missing_modules'])
+        self.assertNotIn('egl',plan['missing_modules'])
         self.assertNotIn('glib-2.0',plan['missing_modules'])
         self.assertNotIn('libjpeg',plan['missing_modules'])
         self.assertNotIn('xkbcommon',plan['missing_modules'])

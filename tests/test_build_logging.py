@@ -138,7 +138,7 @@ print('fixture build output',flush=True)
             self.assertIn('fixture build output',text)
             self.assertIn('verifying and packaging artifacts',text)
             self.assertIn('fixture-1.0: complete',text)
-            work=output/'builds'/package['input_id']
+            work, = [p for p in (output/'builds').iterdir() if p.is_dir()]
             self.assertEqual((work/'container.log').read_text(),'fixture build output\n')
             self.assertTrue((work/'complete.json').is_file())
 

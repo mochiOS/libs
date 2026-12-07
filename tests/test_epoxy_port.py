@@ -23,8 +23,8 @@ class EpoxyPort(unittest.TestCase):
         sys.path.insert(0,str(ROOT/'tools'))
         import libs
         catalog=libs.read_catalog(ROOT)
-        self.assertFalse(catalog['libraries']['epoxy']['enabled'])
-        self.assertIn('dlfcn.h',catalog['libraries']['epoxy']['reason'])
+        self.assertTrue(catalog['libraries']['epoxy']['enabled'])
+        self.assertIn('mesa', catalog['libraries']['epoxy']['dependencies'])
         recipe=json.loads((ROOT/'recipes/epoxy/recipe.json').read_text())
         self.assertEqual(recipe['pkg_config_modules'],['epoxy'])
         self.assertEqual(recipe['options'],dict(egl='yes',glx='no',x11=False,tests=False,docs=False))

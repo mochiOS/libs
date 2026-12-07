@@ -105,7 +105,13 @@ def read_catalog(root=ROOT):
             recipe(root, library)
         elif not library.get('reason'):
             raise ValueError(f'Planned library needs a reason: {name}')
-    order(catalog)
+    for name in order(catalog):
+        library = catalog['libraries'][name]
+        if 'publication_hold' in library:
+            if not isinstance(library['publication_hold'], str) or not library['publication_hold'].strip():
+                raise ValueError('Publication hold needs a reason: ' + name)
+        elif any(catalog['libraries'][dep].get('publication_hold') for dep in library['dependencies']):
+            raise ValueError('Publishable library depends on a held library: ' + name)
     return catalog
 
 
@@ -297,6 +303,28 @@ def runner_identity(root):
     return identity({str(p.relative_to(root)): hash_file(p) for p in [root / 'tools/container_build.py', root / 'tools/build_backends.py', root / 'tooling/host-requirements.txt', root / 'tools/prepare_meson.py', root / 'tooling/meson-port.json', root / 'tooling/meson-mochios.patch', *sorted((root / 'tooling/probe').glob('*'))]})
 
 
+def package_pin(root, name, library, source, dependencies, legacy):
+    """Identify the artifact requested by consumers independently of its producer SDK."""
+    path = relative(root, library['recipe'])
+    spec = recipe(root, library)
+    assets = [spec['probe'], *spec.get('patches', []), *spec.get('overlays', {})]
+    build_settings = {key: value for key, value in library.items() if key != 'publication_hold'}
+    contract = identity(dict(target=TARGET, abi=ABI, library=build_settings, source=source,
+                             recipe=hash_file(path), assets={item: hash_file(relative(path.parent, item)) for item in assets},
+                             dependencies=dependencies))
+    tag = f'{name}-{source["version"]}-r{library["revision"]}'
+    previous = legacy.get(tag, {})
+    input_id = previous['input_id'] if previous.get('contract') == contract else contract
+    return dict(name=name, source=source, release=tag, stem=f'{tag}-{TARGET}-{ABI}',
+                input_id=input_id, dependencies=dependencies)
+
+
+def legacy_pins(root):
+    """Map reviewed pre-migration contracts back to IDs embedded in immutable releases."""
+    path = root / 'tooling/legacy-releases.json'
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
 def make_plan(root, refresh=False):
     """Freeze selected upstream commits, recipes, SDK identity and transitive dependency identities."""
     catalog = read_catalog(root)
@@ -305,7 +333,7 @@ def make_plan(root, refresh=False):
     if baseline.get('format') != 1:
         raise ValueError('Unknown source lock format')
     sources, packages = {}, []
-    common = {str(p.relative_to(root)): hash_file(p) for p in [root / 'Dockerfile', root / 'tools/libs.py', root / 'tools/releases.py', root / 'tools/container_build.py', root / 'tools/build_backends.py', root / 'tools/source_archives.py', root / 'tooling/host-requirements.txt', root / 'tools/prepare_meson.py', root / 'tooling/meson-port.json', root / 'tooling/meson-mochios.patch', *sorted((root / 'tooling/probe').glob('*'))]}
+    legacy = legacy_pins(root)
     for name in order(catalog):
         library = catalog['libraries'][name]
         pinned = baseline['sources'][name]
@@ -327,18 +355,11 @@ def make_plan(root, refresh=False):
         if 'source_archive' in library:
             selected = source_archives.resolve(library, selected, pinned, sys.modules[__name__])
         sources[name] = selected
-        specification = recipe(root, library)
-        recipe_path = relative(root, library['recipe'])
         deps = {dep: next(p['input_id'] for p in packages if p['name'] == dep) for dep in library['dependencies']}
-        inputs = dict(name=name, source=selected, library=library, sdk=sdk, dependencies=deps, common=common,
-                      recipe=specification, probe_sha256=hash_file(relative(recipe_path.parent, specification['probe'])),
-                      patches={name: hash_file(relative(recipe_path.parent, name)) for name in specification.get('patches', [])})
-        if specification.get('overlays'): inputs['overlays']={name:hash_file(relative(recipe_path.parent,name)) for name in specification['overlays']}
-        stem = f'{name}-{selected["version"]}-r{library["revision"]}-{TARGET}-{ABI}'
-        packages.append(dict(name=name, source=selected, release=f'{name}-{selected["version"]}-r{library["revision"]}', stem=stem,
-                             input_id=identity(inputs), dependencies=deps))
+        packages.append(package_pin(root, name, library, selected, deps, legacy))
     return dict(format=1, catalog_sha256=hash_file(root / 'libraries.toml'), sdk=sdk, sources=sources,
                 packages=packages, ready=sdk['available'], blocked_reason=sdk.get('reason'),
+                publication_holds={name: lib['publication_hold'] for name, lib in catalog['libraries'].items() if lib.get('publication_hold')},
                 blocked_ports={name:lib['reason'] for name,lib in catalog['libraries'].items() if not lib['enabled']})
 
 
@@ -352,12 +373,15 @@ def validate_plan(root, plan):
         raise ValueError('Plan does not match this checkout/SDK')
     if plan.get('blocked_ports') != {name:lib['reason'] for name,lib in catalog['libraries'].items() if not lib['enabled']}:
         raise ValueError('Plan does not describe blocked ports accurately')
+    holds = {name: lib['publication_hold'] for name, lib in catalog['libraries'].items() if lib.get('publication_hold')}
+    if plan.get('publication_holds', {}) != holds:
+        raise ValueError('Plan does not match the reviewed publication holds')
     expected_names = order(catalog)
     if [p['name'] for p in plan['packages']] != expected_names or set(plan['sources']) != set(expected_names):
         raise ValueError('Plan dependency order is invalid')
     # The local offline baseline must not be silently overwritten by resolution.
     baseline = json.loads(baseline_path.read_text())
-    common = {str(p.relative_to(root)): hash_file(p) for p in [root / 'Dockerfile', root / 'tools/libs.py', root / 'tools/releases.py', root / 'tools/container_build.py', root / 'tools/build_backends.py', root / 'tools/source_archives.py', root / 'tooling/host-requirements.txt', root / 'tools/prepare_meson.py', root / 'tooling/meson-port.json', root / 'tooling/meson-mochios.patch', *sorted((root / 'tooling/probe').glob('*'))]}
+    legacy = legacy_pins(root)
     completed = {}
     for package in plan['packages']:
         name = package['name']; library = catalog['libraries'][name]; selected = plan['sources'][name]
@@ -368,14 +392,8 @@ def validate_plan(root, plan):
             raise ValueError('Pinned tag changed')
         if 'source_archive' in library:
             source_archives.validate(library, selected, baseline['sources'][name], sys.modules[__name__])
-        specification = recipe(root, library); path = relative(root, library['recipe'])
         deps = {dep: completed[dep] for dep in library['dependencies']}
-        inputs = dict(name=name, source=selected, library=library, sdk=sdk, dependencies=deps, common=common,
-                      recipe=specification, probe_sha256=hash_file(relative(path.parent, specification['probe'])),
-                      patches={name: hash_file(relative(path.parent, name)) for name in specification.get('patches', [])})
-        if specification.get('overlays'): inputs['overlays']={name:hash_file(relative(path.parent,name)) for name in specification['overlays']}
-        expected = dict(name=name, source=selected, release=f'{name}-{selected["version"]}-r{library["revision"]}',
-                        stem=f'{name}-{selected["version"]}-r{library["revision"]}-{TARGET}-{ABI}', input_id=identity(inputs), dependencies=deps)
+        expected = package_pin(root, name, library, selected, deps, legacy)
         if package != expected:
             raise ValueError(f'Tampered/stale build plan: {name}')
         completed[name] = expected['input_id']
@@ -600,6 +618,24 @@ def docker_command(image, sdk, source, dependencies, work):
     return command + [image]
 
 
+def check_release_link(root, name, catalog, sdk, image, installed, output):
+    """Link the registered consumer probe against the released bytes using the current SDK."""
+    with tempfile.TemporaryDirectory(dir=output, prefix='sdk-link-') as temporary:
+        directory = Path(temporary)
+        prefix = directory / 'prefix'
+        work = directory / 'work'
+        prefix.mkdir()
+        work.mkdir()
+        for dependency in [*transitive_dependencies(catalog, name), name]:
+            merge_dependency(installed[dependency], prefix)
+        library = catalog['libraries'][name]
+        spec = recipe(root, library)
+        shutil.copy2(relative(relative(root, library['recipe']).parent, spec['probe']), work / 'probe.c')
+        write_json(work / 'recipe.json', spec)
+        args = docker_command(image, sdk, root / 'tools', prefix, work)
+        run([*args[:-1], '--entrypoint', 'python3', image, '/source/check_release_link.py'])
+
+
 def allowed_payload(path, specification):
     """Allow library data and explicitly declared configuration scripts, never arbitrary executables."""
     return any(path.startswith(prefix) for prefix in ['usr/lib/','usr/include/','usr/share/']) or path in specification.get('config_scripts', []) or path in specification.get('executables', [])
@@ -675,15 +711,29 @@ def build(root, plan, output, image):
     print('Preparing SDK ' + plan['sdk']['version'] + '...', flush=True)
     sdk = install_sdk(root, output, plan['sdk']); validate_sdk(sdk, plan['sdk'])
     from releases import restore_existing, verify_bundle, prepare_build_cache, restore_build_cache, save_build_cache
-    use_build_cache = os.environ.get('MOCHIOS_LIBS_VERIFIED_CACHE') == '1'
-    if use_build_cache: prepare_build_cache(plan, output)
+    cache_enabled = os.environ.get('MOCHIOS_LIBS_VERIFIED_CACHE') == '1'
+    if cache_enabled: prepare_build_cache(plan, output)
     installed = {}
+    build_environment = identity(dict(sdk=plan['sdk'], builder=builder_id, planner=hash_file(Path(__file__))))
     total = len(plan['packages'])
     for index, package in enumerate(plan['packages'], start=1):
         print(f'[{index}/{total}] {package["release"]}: checking verified caches', flush=True)
         name = package['name']; library = catalog['libraries'][name]
-        work = output / 'builds' / package['input_id']
+        execution_id = identity([package['input_id'], build_environment])
+        work = output / 'builds' / execution_id
         release_directory = output / 'releases' / package['release']
+        restored = restore_existing(root, package, plan, output)
+        if restored is not None:
+            installed[name] = restored
+            producer = json.loads((release_directory / (package['stem'] + '.json')).read_text())['sdk']
+            if producer != plan['sdk']:
+                print(f"Checking {package['release']} from SDK {producer['version']} with {plan['sdk']['version']}", flush=True)
+                try:
+                    check_release_link(root, name, catalog, sdk, builder_id, installed, output)
+                except subprocess.CalledProcessError as error:
+                    raise ValueError(f"{package['release']} failed its SDK link check. Review the failure before selecting a new revision.") from error
+            print('Reusing verified release: ' + package['release'], flush=True)
+            continue
         if (work / 'complete.json').is_file() and release_directory.is_dir():
             cached = verify_bundle(release_directory, package, plan, root=root)
             if inventory(work / 'stage') != cached['files']:
@@ -691,18 +741,14 @@ def build(root, plan, output, image):
             installed[name] = work / 'stage'
             print('Reusing verified local build: ' + package['release'], flush=True)
             continue
+        use_build_cache = cache_enabled and (plan['sdk'].get('development_only') or library.get('publication_hold'))
         if use_build_cache:
             restored = restore_build_cache(root, package, plan, output, builder_id)
             if restored is not None:
                 installed[name] = restored
                 print('Reusing verified Actions bundle: ' + package['release'], flush=True)
                 continue
-        restored = restore_existing(root, package, plan, output)
-        if restored is not None:
-            installed[name] = restored
-            print('Reusing verified release: ' + package['release'], flush=True)
-            continue
-        ownership = output / 'builds' / (package['input_id'] + '.owner.json')
+        ownership = output / 'builds' / (execution_id + '.owner.json')
         expected_owner = dict(input_id=package['input_id'], builder_id=builder_id)
         if work.exists() and (not ownership.is_file() or json.loads(ownership.read_text()) != expected_owner):
             raise ValueError('Refusing to reuse an unowned/different build directory')
@@ -765,11 +811,14 @@ def main():
         plan = make_plan(root, args.refresh)
         plan['needs_build'] = plan['ready']
         if args.check_releases and plan['ready']:
-            from releases import needs_build
-            plan['needs_build'] = needs_build(plan)
+            from releases import release_requirements
+            plan['needs_build'], plan['needs_sdk_check'], plan['needs_publication'] = release_requirements(plan)
         write_json(args.output.resolve(), plan)
         if args.github_output:
-            with args.github_output.open('a') as output: output.write(f'sdk_ready={str(plan["ready"]).lower()}\nneeds_build={str(plan["needs_build"]).lower()}\n')
+            with args.github_output.open('a') as output:
+                for key in ['ready', 'needs_build', 'needs_sdk_check', 'needs_publication']:
+                    output_key = 'sdk_ready' if key == 'ready' else key
+                    output.write(f"{output_key}={str(plan.get(key, False)).lower()}\n")
         for package in plan['packages']: print(f'{package["release"]}: {package["source"]["commit"]}')
         if not plan['ready']: print('BUILD BLOCKED: ' + plan['blocked_reason'])
     else:

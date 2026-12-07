@@ -20,9 +20,8 @@ builds WebKit. A dependency of Terra is not part of Terra's source build.
 - A production configure requires an actual mochiOS SDK, real WPE and reviewed
   backend sources. None are replaced with dummy successful implementations.
   In particular, an empty backend list cannot produce a shared engine library.
-- The ordinary library workflow checks the C ABI contract. WebKit remains a
-  disabled registry entry until its upstream recipe, backend source and helper
-  Capability declarations are implemented. A skipped build is not a built engine.
+- The ordinary library workflow selects both WPE and the mochiOS adapter.
+  Their registry entries hold publication pending native engine and resource verification.
 
 The initial native backend is implemented in `src/wpe_backend.cpp`. It creates
 real headless WPE views, drives their owning GLib context without waiting, and
@@ -38,11 +37,9 @@ implemented or advertised. The initial frame bridge uses logical pixel sizes
 origin. It grants no filesystem access. Terra supplies its local engine-check
 page; the engine contains no Terra-specific UI or document.
 
-The ordinary disabled `webkit` recipe now builds this small adapter against the
-independently built `wpewebkit` prefix through the existing libraries pipeline.
-Production remains disabled: helper Capability declarations, final native links,
-and Terra process/rendering tests are not yet verified. Build and ABI tests do
-not establish successful native browsing. `port.json` retains these blockers.
+The registered `webkit` recipe builds this adapter against the independently
+built `wpewebkit` prefix. Native process and rendering verification is tracked
+in `port.json` and is required before publication.
 
 On mochiOS, Epoxy declares Mesa EGL as an ordinary startup-linked dependency.
 Mesa's initial-exec TLS is therefore installed with the authenticated initial
@@ -136,11 +133,8 @@ python3 tools/webkit_ci.py plan
 ```
 
 WebKit uses the existing `libraries.toml` / `sources.lock.json` / `recipes/`
-pipeline and `.github/workflows/libraries.yml`. It does not have a second build
-or publication pipeline. Current development verification runs on `staging`
-with the explicitly reviewed unpublished SDK candidate. Candidate builds cannot
-publish releases. Production SDK pins, approval gates and published packages
-remain separate from this verification.
+pipeline and `.github/workflows/libraries.yml`. Both recipes build with the
+pinned SDK. An explicitly requested development SDK build uses its own cache.
 
 The direct `webkit.py` commands are source/configuration diagnostics, not proof
 of a completed port. The native backend and helper declarations still gate a
@@ -214,7 +208,7 @@ verified manifest; Terra supplies the same System directories to its helpers.
 The package generator checks the complete DT_NEEDED closure and retains license
 notices. It does not claim non-code asset delegation is finished: fonts,
 Fontconfig configuration, ICU/locale resources and trust data must be audited
-before a production package can be enabled. Engine ports remain disabled in the
+before a production package can be enabled. Engine publication remains held in the
 production registry. Standalone socket/helper tests are not an HTML rendering
 or full-engine runtime pass. The user verifies `terra:///engine-check` only after
 an updated complete engine build and final Terra link have succeeded.

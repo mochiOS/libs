@@ -70,6 +70,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/libs.py build
       - run: python3 tools/releases.py verify
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Retain candidate build evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
