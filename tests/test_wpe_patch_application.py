@@ -30,3 +30,6 @@ class FullReleasePatch(unittest.TestCase):
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertFalse(list(work.rglob('*.rej')))
+            ipc = (work / 'Source/WebKit/Platform/IPC/unix/ConnectionUnix.cpp').read_text()
+            self.assertIn('recvmsg(socketDescriptor, &message, 0)', ipc)
+            self.assertIn('sendmsg(socketDescriptor(), &message, MSG_NOSIGNAL)', ipc)

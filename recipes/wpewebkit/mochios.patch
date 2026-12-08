@@ -505,3 +505,15 @@ diff --git a/Source/cmake/WebKitMacros.cmake b/Source/cmake/WebKitMacros.cmake
      target_include_directories(${_target} PRIVATE $<TARGET_PROPERTY:${_parent},INCLUDE_DIRECTORIES>)
      target_include_directories(${_target} SYSTEM PRIVATE ${${_parent}_SYSTEM_INCLUDE_DIRECTORIES})
      target_compile_definitions(${_target} PRIVATE ${_parent}_EXPORTS $<TARGET_PROPERTY:${_parent},COMPILE_DEFINITIONS>)
+--- a/Source/WebKit/Platform/IPC/unix/ConnectionUnix.cpp
++++ b/Source/WebKit/Platform/IPC/unix/ConnectionUnix.cpp
+@@ -242,7 +242,8 @@
+     message.msg_iovlen = 1;
+ 
+     while (true) {
+-        ssize_t bytesRead = recvmsg(socketDescriptor, &message, MSG_NOSIGNAL);
++        // MSG_NOSIGNAL applies to sends. mochiOS rejects it on receives.
++        ssize_t bytesRead = recvmsg(socketDescriptor, &message, 0);
+ 
+         if (bytesRead < 0) {
+             if (errno == EINTR)
