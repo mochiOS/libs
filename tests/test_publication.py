@@ -59,6 +59,12 @@ class ImmutablePublicationTests(unittest.TestCase):
         self.publish([dict(draft=False, assets=self.assets)])
         self.assertEqual(self.calls, [])
 
+    def test_held_package_never_creates_a_release(self):
+        catalog = dict(libraries={'fixture': {'publication_hold': 'Native verification pending'}})
+        with patch.object(libs, 'validate_plan', return_value=catalog):
+            self.publish([])
+        self.assertEqual(self.calls, [])
+
     def test_incomplete_public_revision_never_receives_uploads(self):
         with self.assertRaisesRegex(ValueError, 'never append'):
             self.publish([dict(draft=False, assets=self.assets[:1])])

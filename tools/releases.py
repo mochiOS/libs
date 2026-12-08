@@ -21,7 +21,22 @@ def filenames(package):
     return [package['stem'] + suffix for suffix in ['.tar.gz', '.json', '.sha256']]
 
 
-def verify_bundle(directory, package, plan, root=libs.ROOT):
+def compatible_sdk(producer, consumer):
+    return (isinstance(producer, dict) and producer.get('available') is True
+            and not producer.get('development_only') and not consumer.get('development_only')
+            and producer.get('target') == consumer.get('target') == libs.TARGET
+            and producer.get('abi') == consumer.get('abi') == libs.ABI)
+
+
+def published_digests_match(package, checksums):
+    metadata = release_metadata(package['release'])
+    if not metadata or metadata['draft']:
+        return False
+    assets = {asset['name']: asset.get('digest') for asset in metadata['assets']}
+    return all(assets.get(name) == 'sha256:' + digest for name, digest in checksums.items())
+
+
+def verify_bundle(directory, package, plan, root=libs.ROOT, *, published=False):
     """Check hashes, immutable plan identity and every archive entry before restore or publication."""
     archive_name, manifest_name, checksums_name = filenames(package)
     expected_names = {archive_name, manifest_name}
@@ -37,7 +52,12 @@ def verify_bundle(directory, package, plan, root=libs.ROOT):
         if path.is_symlink() or libs.hash_file(path) != digest: raise ValueError('Artifact digest mismatch')
     manifest_path = directory / manifest_name
     manifest = json.loads(manifest_path.read_text())
-    if manifest.get('format') != 1 or manifest.get('package') != package or manifest.get('sdk') != plan['sdk'] or manifest.get('target') != libs.TARGET or manifest.get('abi') != libs.ABI:
+    producer = manifest.get('sdk')
+    if producer != plan['sdk']:
+        if not (published and compatible_sdk(producer, plan['sdk'])
+                and published_digests_match(package, {**checksums, checksums_name: libs.hash_file(directory / checksums_name)})):
+            raise ValueError('Artifact SDK/provenance does not match the frozen plan or published manifest')
+    if manifest.get('format') != 1 or manifest.get('package') != package or manifest.get('target') != libs.TARGET or manifest.get('abi') != libs.ABI:
         raise ValueError('Artifact does not match the frozen source/SDK/recipe plan')
     library = libs.read_catalog(root)['libraries'][package['name']]
     path = libs.relative(root, library['recipe']); specification = libs.recipe(root, library)
@@ -142,6 +162,21 @@ def verify_build_cache(root, directory, package, plan, builder_id):
     return manifest
 
 
+def unpack_verified_bundle(directory, package, manifest, unpack):
+    with tarfile.open(directory / filenames(package)[0]) as archive:
+        archive.extractall(unpack, members=libs.safe_members(archive), filter='data')
+    # The data filter strips group/other write bits. Restore only the exact
+    # nonprivileged modes already checked in the frozen-input bundle inventory.
+    for entry in manifest['files']:
+        if 'mode' in entry:
+            path = libs.relative(unpack / 'sysroot', entry['path'])
+            if path.is_symlink() or not path.is_file():
+                raise ValueError('Extracted build cache file type mismatch')
+            path.chmod(entry['mode'])
+    if libs.inventory(unpack / 'sysroot') != manifest['files']:
+        raise ValueError('Extracted build cache inventory mismatch')
+
+
 def restore_build_cache(root, package, plan, output, builder_id):
     """Restore only a fully verified completed bundle; never trust cache-hit status."""
     cache_root = output / 'verified-cache'
@@ -155,18 +190,7 @@ def restore_build_cache(root, package, plan, output, builder_id):
     restored.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=restored.parent, prefix='unpack-') as temporary:
         unpack = Path(temporary)
-        with tarfile.open(cache / filenames(package)[0]) as archive:
-            archive.extractall(unpack, members=libs.safe_members(archive), filter='data')
-        # The data filter strips group/other write bits. Restore only the exact
-        # nonprivileged modes already checked in the frozen-input bundle inventory.
-        for entry in manifest['files']:
-            if 'mode' in entry:
-                path = libs.relative(unpack / 'sysroot', entry['path'])
-                if path.is_symlink() or not path.is_file():
-                    raise ValueError('Extracted build cache file type mismatch')
-                path.chmod(entry['mode'])
-        if libs.inventory(unpack / 'sysroot') != manifest['files']:
-            raise ValueError('Extracted build cache inventory mismatch')
+        unpack_verified_bundle(cache, package, manifest, unpack)
         unpack.rename(restored)
     release_output = output / 'releases' / package['release']
     if release_output.exists() or release_output.is_symlink():
@@ -215,20 +239,31 @@ def read_published_manifest(package):
         return json.loads((Path(temporary) / name).read_text())
 
 
-def needs_build(plan):
-    """Detect new complete build revisions and reject changed inputs under an existing revision."""
-    if not plan['sdk']['available']: return False
-    if plan['sdk'].get('development_only'): return True
-    pending = False
+def release_requirements(plan):
+    """Return whether to compile, check cross-SDK links, or schedule publication."""
+    if not plan['sdk']['available']:
+        return False, False, False
+    if plan['sdk'].get('development_only'):
+        return True, False, False
+    build = check = publish = False
     for package in plan['packages']:
         metadata = release_metadata(package['release'])
         if metadata is None or metadata['draft'] or not set(filenames(package)).issubset({asset['name'] for asset in metadata['assets']}):
-            pending = True
+            build = True
+            if package['name'] not in plan.get('publication_holds', {}):
+                publish = True
             continue
         manifest = read_published_manifest(package)
-        if manifest.get('package') != package or manifest.get('sdk') != plan['sdk']:
+        producer = manifest.get('sdk')
+        if manifest.get('package') != package or (producer != plan['sdk'] and not compatible_sdk(producer, plan['sdk'])):
             raise ValueError('Published build inputs changed; increment revision instead of overwriting')
-    return pending
+        if producer != plan['sdk']:
+            check = True
+    return build, check, publish
+
+
+def needs_build(plan):
+    return release_requirements(plan)[0]
 
 
 def restore_existing(root, package, plan, output):
@@ -236,7 +271,7 @@ def restore_existing(root, package, plan, output):
     if plan['sdk'].get('development_only'): return None
     cache = output / 'restored' / package['input_id']
     if cache.exists():
-        manifest = verify_bundle(cache, package, plan, root=root)
+        manifest = verify_bundle(cache, package, plan, root=root, published=True)
         if libs.inventory(cache / 'unpack/sysroot') != manifest['files']:
             raise ValueError('Restored dependency cache was modified')
         release_output = output / 'releases' / package['release']; release_output.mkdir(parents=True, exist_ok=True)
@@ -255,14 +290,17 @@ def restore_existing(root, package, plan, output):
         # The checksum file is uploaded last as the completion marker. A failed
         # partial upload is not an installed/published dependency cache entry.
         return None
-    cache.mkdir(parents=True)
-    for name in filenames(package):
-        libs.run(['gh', 'release', 'download', package['release'], '--repo', 'mochiOS/libs', '--pattern', name, '--dir', cache], env=os.environ.copy())
-    verify_bundle(cache, package, plan, root=root)
-    unpack = cache / 'unpack'; unpack.mkdir()
-    with tarfile.open(cache / filenames(package)[0]) as tar:
-        tar.extractall(unpack, members=libs.safe_members(tar), filter='data')
-    libs.inventory(unpack / 'sysroot')
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=cache.parent) as temporary:
+        staged = Path(temporary) / 'bundle'
+        staged.mkdir()
+        for name in filenames(package):
+            libs.run(['gh', 'release', 'download', package['release'], '--repo', 'mochiOS/libs', '--pattern', name, '--dir', staged], env=os.environ.copy())
+        manifest = verify_bundle(staged, package, plan, root=root, published=True)
+        unpack = staged / 'unpack'
+        unpack_verified_bundle(staged, package, manifest, unpack)
+        staged.rename(cache)
+    unpack = cache / 'unpack'
     release_output = output / 'releases' / package['release']; release_output.mkdir(parents=True, exist_ok=True)
     for name in filenames(package): shutil.copy2(cache / name, release_output / name)
     return unpack / 'sysroot'
@@ -275,13 +313,16 @@ def publish(root, plan, artifacts):
     catalog = libs.validate_plan(root, plan)
     if not plan['sdk']['available']: raise libs.Blocked(plan['sdk']['reason'])
     # Verify the complete graph before making any remote mutation.
-    for package in plan['packages']: verify_bundle(artifacts / package['release'], package, plan, root=root)
+    for package in plan['packages']: verify_bundle(artifacts / package['release'], package, plan, root=root, published=True)
     expected_paths = {f'{package["release"]}/{name}' for package in plan['packages'] for name in filenames(package)}
     actual_paths = {p.relative_to(artifacts).as_posix() for p in artifacts.rglob('*') if p.is_file()}
     if actual_paths != expected_paths: raise ValueError('Unexpected/missing release artifact files')
     target = libs.run(['git', '-C', root, 'rev-parse', 'HEAD'])
     if not libs.SHA.fullmatch(target): raise ValueError('Invalid publication commit')
     for package in plan['packages']:
+        if reason := catalog.get('libraries', {}).get(package['name'], {}).get('publication_hold'):
+            print(f"Holding {package['release']}: {reason}")
+            continue
         directory = artifacts / package['release']; metadata = release_metadata(package['release'])
         if metadata is not None:
             existing = {asset['name']: asset for asset in metadata['assets']}
@@ -326,7 +367,7 @@ def main():
     libs.validate_plan(libs.ROOT, plan)
     if args.command == 'publish': publish(libs.ROOT, plan, args.artifacts)
     else:
-        for package in plan['packages']: verify_bundle(args.artifacts / package['release'], package, plan)
+        for package in plan['packages']: verify_bundle(args.artifacts / package['release'], package, plan, published=True)
         print('All release artifacts verified')
 
 

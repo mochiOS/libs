@@ -168,7 +168,7 @@ class CompletedBundleCache(unittest.TestCase):
 
 
 class CacheInvalidationAndWorkflow(unittest.TestCase):
-    def test_webkit_patch_does_not_invalidate_mesa_but_sdk_invalidates_both(self):
+    def test_sdk_updates_preserve_library_pins_and_recipe_changes_propagate(self):
         catalog = copy.deepcopy(libs.read_catalog(ROOT))
         for name in ['mesa', 'epoxy', 'wpewebkit']:
             catalog['libraries'][name]['enabled'] = True
@@ -189,14 +189,14 @@ class CacheInvalidationAndWorkflow(unittest.TestCase):
         self.assertEqual(ids(before)['mesa'], ids(after)['mesa'])
         self.assertNotEqual(ids(before)['wpewebkit'], ids(after)['wpewebkit'])
         for name in ['mesa', 'epoxy', 'wpewebkit']:
-            self.assertNotEqual(ids(before)[name], ids(new_sdk)[name])
+            self.assertEqual(ids(before)[name], ids(new_sdk)[name])
             self.assertNotEqual(ids(before)[name], ids(new_dependency)[name])
 
     def test_workflow_keeps_completed_bundles_after_failure_without_caching_build_trees(self):
         workflow = (ROOT / '.github/workflows/libraries.yml').read_text()
         self.assertIn('actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830', workflow)
         self.assertIn('actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830', workflow)
-        self.assertIn("!cancelled() && inputs.sdk_candidate == true && hashFiles('out/verified-cache-updated') != ''", workflow)
+        self.assertIn("!cancelled() && hashFiles('out/verified-cache-updated') != ''", workflow)
         self.assertEqual(workflow.count('path: out/verified-cache'), 2)
         self.assertIn("libs.identity(plan['sdk'])", workflow)
         self.assertIn('MOCHIOS_LIBS_VERIFIED_CACHE:', workflow)

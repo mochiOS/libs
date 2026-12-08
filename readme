@@ -20,6 +20,27 @@ Repository structure
 
 
 
+Library revisions and SDK updates
+-----------------------------------------
+Each release tag fixes the upstream source, recipe, patches, probe and dependency
+revisions for one target and ABI. The manifest records the SDK and builder that
+produced the archived bytes. Changing sdk.lock.toml schedules a consumer link
+check for each reused release built with another SDK. CI restores the verified
+published archives and links each recipe's probe against its dependency prefix.
+A failed probe identifies the library to investigate. Bump its revision to ship
+a rebuilt binary, including when a compiler fix should reach an existing release.
+The revision-specific package manifests published at ad9dd9e3 predate this
+policy. tooling/legacy-releases.json preserves their original input IDs for
+matching recipes and dependencies.
+
+The standard plan includes wpewebkit (WPE engine) and webkit (mochiOS adapter
+and helpers). Both have a publication_hold in libraries.toml pending native
+engine and resource verification. The library workflow builds these candidates
+and caches verified bundles for the exact SDK. The approved release job checks
+the hold before creating or uploading a release. System image staging consumes
+the verified dependency prefix through tools/package_webkit.py.
+
+
 Contributing
 -----------------------------------------
 Contributions are welcome!
