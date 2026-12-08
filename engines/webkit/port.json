@@ -3,10 +3,12 @@
   "abi_major": 1,
   "soname": "libwebkit.so.1",
   "public_entry": "mwk_get_api",
-  "backend_sources": [],
+  "backend_sources": [
+    "src/wpe_backend.cpp"
+  ],
   "patches": [],
-  "status": "native-backend-not-implemented",
-  "note": "C ABI conformance tests are not a working engine. No production shared library is generated without reviewed backend sources and real WPE.",
+  "status": "native-backend-awaiting-runtime-verification",
+  "note": "Native adapter, host-owned signed helper launch and measured per-process font bootstrap are connected; full-engine native execution remains unverified.",
   "module_providers": {
     "glib-2.0": "glib",
     "gthread-2.0": "glib",
@@ -22,9 +24,28 @@
     "fontconfig": "fontconfig",
     "expat": "expat"
   },
-  "helper_capabilities": {},
+  "helper_capabilities": {
+    "WPEWebProcess": [
+      "ipc.client",
+      "ipc.server",
+      "system.random.read",
+      "system.time.read",
+      "fs.read.tmp",
+      "fs.write.tmp"
+    ],
+    "WPENetworkProcess": [
+      "ipc.client",
+      "ipc.server",
+      "system.random.read",
+      "system.time.read",
+      "fs.read.tmp",
+      "fs.write.tmp",
+      "net.connect"
+    ]
+  },
   "required_helpers": [
     "WPEWebProcess",
     "WPENetworkProcess"
-  ]
+  ],
+  "font_resource_export": "runtime-fonts-v1"
 }

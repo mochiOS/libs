@@ -29,7 +29,15 @@ class CandidateSDKTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             shutil.copytree(ROOT / 'recipes', root / 'recipes')
+            shutil.copytree(ROOT / 'engines', root / 'engines')
             shutil.copy2(ROOT / 'libraries.toml', root / 'libraries.toml')
+            # Exercise activation in a registry where the four candidate ports are disabled.
+            registry = root / 'libraries.toml'
+            text = registry.read_text()
+            for name in ['mesa', 'epoxy', 'wpewebkit', 'webkit']:
+                start = text.index('[libraries.' + name + ']')
+                text = text[:start] + text[start:].replace('enabled = true', 'enabled = false\nreason = "test fixture"', 1)
+            registry.write_text(text)
             before = (root / 'libraries.toml').read_text()
             self.assertFalse(libs.read_catalog(root)['libraries']['mesa']['enabled'])
             sdk_candidate.activate_ports(root, ['mesa'])

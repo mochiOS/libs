@@ -26,13 +26,17 @@ UNAVAILABLE_SDK = dict(format=1, available=False, target=libs.TARGET, abi=libs.A
 class RegistryTests(unittest.TestCase):
     def test_real_catalog_and_offline_plan_follow_the_sdk_lock(self):
         catalog = libs.read_catalog()
-        self.assertEqual(libs.order(catalog), ['zlib', 'libpng', 'pcre2', 'libffi', 'libiconv', 'gettext-runtime', 'glib', 'libjpeg-turbo', 'libwebp', 'brotli', 'libxml2', 'freetype', 'nghttp2', 'sqlite', 'libunistring', 'libidn2', 'libpsl', 'glib-networking', 'libsoup', 'expat', 'fontconfig', 'icu', 'harfbuzz', 'libgpg-error', 'libgcrypt', 'libtasn1', 'xkbcommon'])
-        self.assertFalse(catalog['libraries']['webkit']['enabled'])
+        enabled = libs.order(catalog)
+        self.assertEqual(set(enabled), set(catalog['libraries']))
+        for name in enabled:
+            for dependency in catalog['libraries'][name]['dependencies']:
+                self.assertLess(enabled.index(dependency), enabled.index(name))
+        self.assertIn('webkit', enabled)
         self.assertTrue(catalog['libraries']['glib']['enabled'])
         plan = libs.make_plan(ROOT)
         libs.validate_plan(ROOT, plan)
         self.assertEqual(plan['ready'], libs.sdk_lock(ROOT)['available'])
-        self.assertEqual(set(plan['blocked_ports']), {'webkit', 'epoxy', 'mesa'})
+        self.assertEqual(plan['blocked_ports'], {})
         self.assertTrue(catalog['libraries']['glib-networking']['enabled'])
         self.assertTrue(catalog['libraries']['libsoup']['enabled'])
         if not plan['ready']: self.assertTrue(plan['blocked_reason'])
@@ -74,7 +78,7 @@ class RegistryTests(unittest.TestCase):
         catalog = libs.read_catalog()
         catalog['libraries']['zlib']['dependencies'] = ['libpng']
         with self.assertRaisesRegex(ValueError, 'cycle'): libs.order(catalog)
-        catalog['libraries']['zlib']['dependencies'] = ['webkit']
+        catalog['libraries']['zlib']['dependencies'] = ['unavailable']
         with self.assertRaisesRegex(ValueError, 'unavailable'): libs.order(catalog)
 
     def test_plan_tampering_and_recipe_identity_mismatch_fail(self):
@@ -135,6 +139,25 @@ class SchedulingTests(unittest.TestCase):
             self.assertFalse(releases.needs_build(plan))
         with patch.object(releases,'release_metadata',side_effect=metadata), patch.object(releases,'read_published_manifest',return_value={}):
             with self.assertRaisesRegex(ValueError,'increment revision'): releases.needs_build(plan)
+
+    def test_old_sdk_release_schedules_link_check_only_and_rejects_abi_changes(self):
+        plan = libs.make_plan(ROOT)
+        package = next(p for p in plan['packages'] if p['name'] == 'zlib')
+        plan['packages'] = [package]
+        old_sdk = dict(plan['sdk'], version='previous', sha256='1' * 64)
+        metadata = dict(draft=False, assets=[{'name': name} for name in releases.filenames(package)])
+        with patch.object(releases, 'release_metadata', return_value=metadata), patch.object(
+                releases, 'read_published_manifest', return_value=dict(package=package, sdk=old_sdk)):
+            self.assertEqual(releases.release_requirements(plan), (False, True, False))
+            old_sdk['abi'] = 'other'
+            with self.assertRaisesRegex(ValueError, 'increment revision'):
+                releases.release_requirements(plan)
+
+    def test_unpublished_webkit_is_scheduled_for_build_only(self):
+        plan = libs.make_plan(ROOT)
+        plan['packages'] = [p for p in plan['packages'] if p['name'] == 'webkit']
+        with patch.object(releases, 'release_metadata', return_value=None):
+            self.assertEqual(releases.release_requirements(plan), (True, False, False))
 
     def test_moved_baseline_tag_is_rejected_even_if_a_newer_tag_exists(self):
         plan=libs.make_plan(ROOT); old=plan['sources']['zlib']
@@ -338,6 +361,21 @@ class ArtifactTests(unittest.TestCase):
             manifest=releases.verify_bundle(directory,package,plan)
             self.assertFalse(manifest['runtime_tested'])
             self.assertTrue(any('link' in item for item in manifest['files']))
+
+    def test_cross_sdk_bundle_requires_matching_public_release_digests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan, package, directory = self.fixture(Path(tmp))
+            consumer = dict(plan, sdk=dict(plan['sdk'], version='next-compatible-sdk'))
+            metadata = dict(draft=False, assets=[{'name': n, 'digest': 'sha256:' + libs.hash_file(directory / n)}
+                                                 for n in releases.filenames(package)])
+            with patch.object(releases, 'release_metadata', return_value=metadata):
+                with self.assertRaisesRegex(ValueError, 'provenance'):
+                    releases.verify_bundle(directory, package, consumer)
+                manifest = releases.verify_bundle(directory, package, consumer, published=True)
+                self.assertEqual(manifest['sdk'], plan['sdk'])
+                metadata['assets'][0]['digest'] = 'sha256:' + '0' * 64
+                with self.assertRaisesRegex(ValueError, 'provenance'):
+                    releases.verify_bundle(directory, package, consumer, published=True)
 
     def test_tampered_archive_fails_before_publication(self):
         with tempfile.TemporaryDirectory() as tmp:

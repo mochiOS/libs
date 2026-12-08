@@ -30,6 +30,22 @@ def extract(source, target, offset, size):
          'conv=sparse', 'status=none'])
 
 
+
+def write_partition(disk, source, offset, size):
+    """Copy exact partition bytes through a bounded raw view, preserving holes.
+
+    Without --target-is-zero, zero input also clears previously allocated data.
+    Adjacent partitions are outside the raw view and cannot be overwritten.
+    """
+    if offset < 0 or size <= 0 or source.stat().st_size != size:
+        raise ValueError('Partition source size or offset mismatch')
+    if any(c in str(disk) for c in [',', '\n']):
+        raise ValueError('Image paths must not contain commas or newlines')
+    target=(f'driver=raw,offset={offset},size={size},file.driver=qcow2,'
+            f'file.file.driver=file,file.file.filename={disk}')
+    run(['qemu-img','convert','-n','--target-image-opts','-f','raw',source,target])
+
+
 def debug(image, command, allow_missing=False):
     result = run(['debugfs', '-w', '-R', command, image])
     text = result.stdout + result.stderr
@@ -46,6 +62,7 @@ def main():
     parser.add_argument('--os-root', type=Path, required=True)
     parser.add_argument('--stage', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--uncompressed',action='store_true',help='Skip final image compression for iterative local diagnostics')
     parser.add_argument('--kernel-directory', type=Path)
     parser.add_argument('--base-image-directory', type=Path,
                         help='Read-only standalone development qcow2 with image.json from a previous composition')
@@ -105,8 +122,7 @@ def main():
         digest.write_bytes(hashlib.file_digest(systemimage.open('rb'), 'sha256').digest())
         evidence['system_sha256'] = digest.read_bytes().hex()
         run(['qemu-img', 'create', '-f', 'qcow2', disk, virtual_size])
-        run(['qemu-io', '-f', 'qcow2', '-c',
-             f"write -c -s {systemimage} {system['start'] * 512} {system['size'] * 512}", disk])
+        write_partition(disk, systemimage, system['start'] * 512, system['size'] * 512)
         systemimage.unlink()
         initfs = work / 'initfs.img'
         run(['mcopy', '-i', espimage, '::/system/initfs.img', initfs])
@@ -130,8 +146,7 @@ def main():
         kernel = work / 'kernel.elf'
         run(['mcopy', '-i', espimage, '::/system/kernel.elf', kernel])
         evidence['kernel_sha256'] = hashlib.file_digest(kernel.open('rb'), 'sha256').hexdigest()
-        run(['qemu-io', '-f', 'qcow2', '-c',
-             f"write -c -s {espimage} {esp['start'] * 512} {esp['size'] * 512}", disk])
+        write_partition(disk, espimage, esp['start'] * 512, esp['size'] * 512)
         espimage.unlink()
         dataimage = work / 'data.img'
         extract(source, dataimage, data['start'] * 512, data['size'] * 512)
@@ -139,8 +154,7 @@ def main():
         if 'auto_login=true' not in [line.strip() for line in settings.splitlines()]:
             raise RuntimeError('A development image with existing automatic login is required; authentication settings are never changed')
         debug(dataimage, 'rm /tmp/native-tls-results.log', allow_missing=True)
-        run(['qemu-io', '-f', 'qcow2', '-c',
-             f"write -c -s {dataimage} {data['start'] * 512} {data['size'] * 512}", disk])
+        write_partition(disk, dataimage, data['start'] * 512, data['size'] * 512)
         for offset in [0, virtual_size - 1048576]:
             block = work / 'gpt.bin'
             extract(source, block, offset, 1048576)
@@ -151,6 +165,13 @@ def main():
             source_stat.st_ino, source_stat.st_size, source_stat.st_mtime_ns):
         disk.unlink()
         raise RuntimeError('Source image changed while composing the fixture; rebuild from a stable image')
+    # Compress only after the raw partitions and initfs working copies have
+    # been released. Keep the original until conversion succeeds; this avoids
+    # exchanging lower composition peaks for permanently larger VM images.
+    if not args.uncompressed:
+        compact = output / 'disk.compact.qcow2'
+        run(['qemu-img', 'convert', '-c', '-O', 'qcow2', disk, compact])
+        compact.replace(disk)
     shutil.copyfile('/usr/share/OVMF/OVMF_VARS_4M.snakeoil.fd', output / 'OVMF_VARS.fd')
     (output / 'image.json').write_text(json.dumps(evidence, indent=2) + '\n')
     print('Independent development VM image:', disk)

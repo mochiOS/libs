@@ -18,16 +18,21 @@ import webkit_container
 class Readiness(unittest.TestCase):
     def test_native_readiness_lists_real_missing_ports_and_never_claims_runtime(self):
         plan=webkit_ci.plan(ROOT)
-        self.assertFalse(plan['ready'])
-        self.assertEqual(plan['build_status'],'blocked')
+        self.assertTrue(plan['ready'])
+        self.assertEqual(plan['build_status'],'ready')
         self.assertFalse(plan['runtime_tested'])
-        self.assertIn('epoxy',plan['missing_modules'])
-        self.assertIn('egl',plan['missing_modules']) # Public SDK cannot yet build Mesa.
+        self.assertNotIn('epoxy',plan['missing_modules'])
+        self.assertNotIn('egl',plan['missing_modules'])
         self.assertNotIn('glib-2.0',plan['missing_modules'])
         self.assertNotIn('libjpeg',plan['missing_modules'])
         self.assertNotIn('xkbcommon',plan['missing_modules'])
-        self.assertTrue(any('backend' in s for s in plan['blockers']))
-        self.assertTrue(any('Capability' in s for s in plan['blockers']))
+        self.assertFalse(any('backend source' in s for s in plan['blockers']))
+        port=json.loads((ROOT/'engines/webkit/port.json').read_text())
+        self.assertEqual(port['backend_sources'], ['src/wpe_backend.cpp'])
+        self.assertEqual(set(port['helper_capabilities']),set(port['required_helpers']))
+        self.assertNotIn('net.connect',port['helper_capabilities']['WPEWebProcess'])
+        self.assertIn('net.connect',port['helper_capabilities']['WPENetworkProcess'])
+        self.assertFalse(any('fs.read.all' in caps for caps in port['helper_capabilities'].values()))
         self.assertEqual(plan['product'],'libwebkit.so.1')
         self.assertTrue(all(not key.startswith('/') for key in plan['inputs']))
 

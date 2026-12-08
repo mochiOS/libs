@@ -1,0 +1,507 @@
+diff --git a/Source/cmake/OptionsWPE.cmake b/Source/cmake/OptionsWPE.cmake
+--- a/Source/cmake/OptionsWPE.cmake
++++ b/Source/cmake/OptionsWPE.cmake
+@@ -1,3 +1,7 @@
++if (CMAKE_SYSTEM_NAME STREQUAL "mochiOS")
++    include(OptionsMochiOS)
++endif ()
++
+ include(GNUInstallDirs)
+ include(VersioningUtils)
+ 
+diff --git a/Source/WTF/wtf/PlatformOS.h b/Source/WTF/wtf/PlatformOS.h
+--- a/Source/WTF/wtf/PlatformOS.h
++++ b/Source/WTF/wtf/PlatformOS.h
+@@ -112,6 +112,11 @@
+ #define WTF_OS_LINUX 1
+ #endif
+ 
++/* OS(MOCHIOS) - mochiOS native ABI, not a Linux compatibility target. */
++#if defined(__mochios__)
++#define WTF_OS_MOCHIOS 1
++#endif
++
+ /* OS(NETBSD) - NetBSD */
+ #if defined(__NetBSD__)
+ #define WTF_OS_NETBSD 1
+diff --git a/Source/WTF/wtf/StackBounds.cpp b/Source/WTF/wtf/StackBounds.cpp
+--- a/Source/WTF/wtf/StackBounds.cpp
++++ b/Source/WTF/wtf/StackBounds.cpp
+@@ -122,7 +122,12 @@
+     pthread_attr_get_np(thread, &sattr);
+ #else
+     // FIXME: this function is non-portable; other POSIX systems may have different np alternatives
++#if OS(MOCHIOS)
++    // An unsupported/missing native stack query must not become a guessed bound.
++    RELEASE_ASSERT(!pthread_getattr_np(thread, &sattr));
++#else
+     pthread_getattr_np(thread, &sattr);
++#endif
+ #endif
+     int rc = pthread_attr_getstack(&sattr, &bound, &stackSize);
+     UNUSED_PARAM(rc);
+diff --git a/Source/WebCore/platform/unix/SharedMemoryUnix.cpp b/Source/WebCore/platform/unix/SharedMemoryUnix.cpp
+--- a/Source/WebCore/platform/unix/SharedMemoryUnix.cpp
++++ b/Source/WebCore/platform/unix/SharedMemoryUnix.cpp
+@@ -108,7 +108,12 @@
+         tempName = name.utf8();
+ 
+         do {
++            // Do not truncate or reuse another process's named object on collision.
++#if OS(MOCHIOS)
++            fileDescriptor = shm_open(tempName.data(), O_CREAT | O_EXCL | O_RDWR, S_IRUSR | S_IWUSR);
++#else
+             fileDescriptor = shm_open(tempName.data(), O_CREAT | O_RDWR, S_IRUSR | S_IWUSR);
++#endif
+         } while (fileDescriptor == -1 && errno == EINTR);
+     }
+ 
+diff --git a/Source/WTF/wtf/PlatformHave.h b/Source/WTF/wtf/PlatformHave.h
+--- a/Source/WTF/wtf/PlatformHave.h
++++ b/Source/WTF/wtf/PlatformHave.h
+@@ -197,7 +197,7 @@
+ #define HAVE_RESOURCE_H 1
+ #endif
+ 
+-#if OS(UNIX) && !OS(FUCHSIA)
++#if OS(UNIX) && !OS(FUCHSIA) && !OS(MOCHIOS)
+ #define HAVE_PTHREAD_SETSCHEDPARAM 1
+ #endif
+ 
+@@ -237,7 +237,7 @@
+ #define HAVE_MACH_MEMORY_ENTRY 1
+ #endif
+ 
+-#if OS(DARWIN) || OS(FUCHSIA) || ((OS(FREEBSD) || OS(HAIKU) || OS(NETBSD) || OS(OPENBSD) || OS(LINUX) || OS(HURD) || OS(QNX)) && (CPU(X86_64) || CPU(ARM) || CPU(ARM64) || CPU(RISCV64)))
++#if (OS(MOCHIOS) && CPU(X86_64)) || OS(DARWIN) || OS(FUCHSIA) || ((OS(FREEBSD) || OS(HAIKU) || OS(NETBSD) || OS(OPENBSD) || OS(LINUX) || OS(HURD) || OS(QNX)) && (CPU(X86_64) || CPU(ARM) || CPU(ARM64) || CPU(RISCV64)))
+ #define HAVE_MACHINE_CONTEXT 1
+ #endif
+ 
+diff --git a/Source/JavaScriptCore/runtime/MachineContext.h b/Source/JavaScriptCore/runtime/MachineContext.h
+--- a/Source/JavaScriptCore/runtime/MachineContext.h
++++ b/Source/JavaScriptCore/runtime/MachineContext.h
+@@ -189,7 +189,7 @@
+ #error Unknown Architecture
+ #endif
+ 
+-#elif OS(FUCHSIA) || OS(LINUX) || OS(HURD)
++#elif OS(FUCHSIA) || OS(LINUX) || OS(HURD) || (OS(MOCHIOS) && CPU(X86_64))
+ 
+ #if CPU(X86_64)
+     return reinterpret_cast<void*&>((uintptr_t&) machineContext.gregs[REG_RSP]);
+@@ -308,9 +308,10 @@
+ #error Unknown Architecture
+ #endif
+ 
+-#elif OS(FUCHSIA) || OS(LINUX) || OS(HURD)
+-
+-// The following sequence depends on glibc's sys/ucontext.h.
++#elif OS(FUCHSIA) || OS(LINUX) || OS(HURD) || (OS(MOCHIOS) && CPU(X86_64))
++
++// Use SDK-defined symbolic indices. mochiOS has its own mcontext_t ABI,
++// not the Linux binary context layout.
+ #if CPU(X86_64)
+     return reinterpret_cast<void*&>((uintptr_t&) machineContext.gregs[REG_RBP]);
+ #elif CPU(ARM)
+@@ -468,9 +469,10 @@
+ #error Unknown Architecture
+ #endif
+ 
+-#elif OS(FUCHSIA) || OS(LINUX) || OS(HURD)
+-
+-// The following sequence depends on glibc's sys/ucontext.h.
++#elif OS(FUCHSIA) || OS(LINUX) || OS(HURD) || (OS(MOCHIOS) && CPU(X86_64))
++
++// Use SDK-defined symbolic indices. mochiOS has its own mcontext_t ABI,
++// not the Linux binary context layout.
+ #if CPU(X86_64)
+     return reinterpret_cast<void*&>((uintptr_t&) machineContext.gregs[REG_RIP]);
+ #elif CPU(ARM)
+@@ -644,9 +646,10 @@
+ #error Unknown Architecture
+ #endif
+ 
+-#elif OS(FUCHSIA) || OS(LINUX) || OS(HURD)
+-
+-// The following sequence depends on glibc's sys/ucontext.h.
++#elif OS(FUCHSIA) || OS(LINUX) || OS(HURD) || (OS(MOCHIOS) && CPU(X86_64))
++
++// Use SDK-defined symbolic indices. mochiOS has its own mcontext_t ABI,
++// not the Linux binary context layout.
+ #if CPU(X86_64)
+     return reinterpret_cast<void*&>((uintptr_t&) machineContext.gregs[REG_RSI]);
+ #elif CPU(ARM)
+@@ -701,9 +704,10 @@
+ #error Unknown Architecture
+ #endif
+ 
+-#elif OS(FUCHSIA) || OS(LINUX) || OS(HURD)
+-
+-// The following sequence depends on glibc's sys/ucontext.h.
++#elif OS(FUCHSIA) || OS(LINUX) || OS(HURD) || (OS(MOCHIOS) && CPU(X86_64))
++
++// Use SDK-defined symbolic indices. mochiOS has its own mcontext_t ABI,
++// not the Linux binary context layout.
+ #if CPU(X86_64)
+     return reinterpret_cast<void*>((uintptr_t) machineContext.gregs[REG_RBX]);
+ #elif CPU(ARM)
+@@ -821,9 +825,10 @@
+ #error Unknown Architecture
+ #endif
+ 
+-#elif OS(FUCHSIA) || OS(LINUX) || OS(HURD)
+-
+-// The following sequence depends on glibc's sys/ucontext.h.
++#elif OS(FUCHSIA) || OS(LINUX) || OS(HURD) || (OS(MOCHIOS) && CPU(X86_64))
++
++// Use SDK-defined symbolic indices. mochiOS has its own mcontext_t ABI,
++// not the Linux binary context layout.
+ #if CPU(X86_64)
+     return reinterpret_cast<void*&>((uintptr_t&) machineContext.gregs[REG_R8]);
+ #elif CPU(ARM)
+diff --git a/Source/WTF/wtf/posix/FileHandlePOSIX.cpp b/Source/WTF/wtf/posix/FileHandlePOSIX.cpp
+--- a/Source/WTF/wtf/posix/FileHandlePOSIX.cpp
++++ b/Source/WTF/wtf/posix/FileHandlePOSIX.cpp
+@@ -179,7 +179,11 @@
+ #endif
+     }
+ 
+-    auto fileData = MmapSpan<uint8_t>::mmap(nullptr, size, pageProtection, MAP_FILE | (mapMode == MappedFileMode::Shared ? MAP_SHARED : MAP_PRIVATE), platformHandle());
++    int flags = mapMode == MappedFileMode::Shared ? MAP_SHARED : MAP_PRIVATE;
++#ifdef MAP_FILE
++    flags |= MAP_FILE;
++#endif
++    auto fileData = MmapSpan<uint8_t>::mmap(nullptr, size, pageProtection, flags, platformHandle());
+     if (!fileData)
+         return { };
+ 
+diff --git a/Source/WTF/wtf/MemoryPressureHandler.h b/Source/WTF/wtf/MemoryPressureHandler.h
+--- a/Source/WTF/wtf/MemoryPressureHandler.h
++++ b/Source/WTF/wtf/MemoryPressureHandler.h
+@@ -98,7 +98,7 @@
+     WTF_EXPORT_PRIVATE void NODELETE setMemoryFootprintPollIntervalForTesting(Seconds);
+     WTF_EXPORT_PRIVATE void setShouldUsePeriodicMemoryMonitor(bool);
+ 
+-#if OS(LINUX) || OS(FREEBSD) || OS(HAIKU) || OS(QNX)
++#if OS(LINUX) || OS(FREEBSD) || OS(HAIKU) || OS(QNX) || OS(MOCHIOS)
+     WTF_EXPORT_PRIVATE void triggerMemoryPressureEvent(bool isCritical);
+ #endif
+ 
+@@ -268,7 +268,7 @@
+     HANDLE m_lowMemoryWaitHandle { nullptr };
+ #endif
+ 
+-#if (OS(LINUX) || OS(FREEBSD) || OS(HAIKU) || OS(QNX)) && !OS(ANDROID)
++#if (OS(LINUX) || OS(FREEBSD) || OS(HAIKU) || OS(QNX) || OS(MOCHIOS)) && !OS(ANDROID)
+     RunLoop::Timer m_holdOffTimer;
+     void holdOffTimerFired();
+ #endif
+diff --git a/Source/WTF/wtf/MemoryPressureHandler.cpp b/Source/WTF/wtf/MemoryPressureHandler.cpp
+--- a/Source/WTF/wtf/MemoryPressureHandler.cpp
++++ b/Source/WTF/wtf/MemoryPressureHandler.cpp
+@@ -67,7 +67,7 @@
+ }
+ 
+ MemoryPressureHandler::MemoryPressureHandler()
+-#if (OS(LINUX) || OS(FREEBSD) || OS(HAIKU) || OS(QNX)) && !OS(ANDROID)
++#if (OS(LINUX) || OS(FREEBSD) || OS(HAIKU) || OS(QNX) || OS(MOCHIOS)) && !OS(ANDROID)
+     : m_holdOffTimer(RunLoop::mainSingleton(), "MemoryPressureHandler::HoldOffTimer"_s, this, &MemoryPressureHandler::holdOffTimerFired)
+ #elif OS(WINDOWS)
+     : m_windowsMeasurementTimer(RunLoop::mainSingleton(), "MemoryPressureHandler::WindowsMeasurementTimer"_s, this, &MemoryPressureHandler::windowsMeasurementTimerFired)
+diff --git a/Source/WTF/wtf/unix/MemoryPressureHandlerUnix.cpp b/Source/WTF/wtf/unix/MemoryPressureHandlerUnix.cpp
+--- a/Source/WTF/wtf/unix/MemoryPressureHandlerUnix.cpp
++++ b/Source/WTF/wtf/unix/MemoryPressureHandlerUnix.cpp
+@@ -129,6 +129,8 @@
+         return 0;
+ 
+     return static_cast<size_t>(info.ki_rssize - info.ki_tsize) * pageSize;
++#elif OS(MOCHIOS)
++    return memoryFootprint();
+ #elif OS(QNX)
+     int fd = open("/proc/self/ctl", O_RDONLY);
+     if (fd == -1)
+diff --git a/Source/WTF/wtf/PlatformWPE.cmake b/Source/WTF/wtf/PlatformWPE.cmake
+--- a/Source/WTF/wtf/PlatformWPE.cmake
++++ b/Source/WTF/wtf/PlatformWPE.cmake
+@@ -112,3 +112,13 @@
+         SysProfCapture::SysProfCapture
+     )
+ endif ()
++
++# Native process accounting and scheduling do not use Linux procfs or rtkit.
++if (CMAKE_SYSTEM_NAME STREQUAL "mochiOS")
++    list(REMOVE_ITEM WTF_SOURCES
++        linux/CurrentProcessMemoryStatus.cpp
++        linux/HighPriorityThreads.cpp
++        linux/MemoryFootprintLinux.cpp
++    )
++    list(APPEND WTF_SOURCES mochios/MemoryFootprintMochiOS.cpp)
++endif ()
+diff --git a/Source/bmalloc/bmalloc/BPlatform.h b/Source/bmalloc/bmalloc/BPlatform.h
+--- a/Source/bmalloc/bmalloc/BPlatform.h
++++ b/Source/bmalloc/bmalloc/BPlatform.h
+@@ -62,6 +62,10 @@
+ #define BOS_UNIX 1
+ #endif
+ 
++#ifdef __mochios__
++#define BOS_MOCHIOS 1
++#endif
++
+ #ifdef __linux__
+ #define BOS_LINUX 1
+ #endif
+diff --git a/Source/bmalloc/bmalloc/VMAllocate.h b/Source/bmalloc/bmalloc/VMAllocate.h
+--- a/Source/bmalloc/bmalloc/VMAllocate.h
++++ b/Source/bmalloc/bmalloc/VMAllocate.h
+@@ -321,6 +321,10 @@
+     vmValidatePhysical(p, vmSize);
+ #if BOS(DARWIN)
+     SYSCALL(madvise(p, vmSize, MADV_FREE_REUSABLE));
++#elif BOS(MOCHIOS)
++    // Replace only the allocator-owned anonymous range with zeroed pages.
++    // POSIX_MADV_DONTNEED is only advice and cannot guarantee decommit/zeroing.
++    vmZeroAndPurge(p, vmSize, VMTag::Malloc);
+ #elif BOS(FREEBSD)
+     SYSCALL(madvise(p, vmSize, MADV_FREE));
+ #else
+@@ -334,7 +338,7 @@
+ inline void vmAllocatePhysicalPages(void* p, size_t vmSize)
+ {
+     vmValidatePhysical(p, vmSize);
+-#if BOS(DARWIN)
++#if BOS(DARWIN) || BOS(MOCHIOS)
+     BUNUSED_PARAM(p);
+     BUNUSED_PARAM(vmSize);
+     // For the Darwin platform, we don't need to call madvise(..., MADV_FREE_REUSE)
+diff --git a/Source/WTF/wtf/glib/FileSystemGlib.cpp b/Source/WTF/wtf/glib/FileSystemGlib.cpp
+--- a/Source/WTF/wtf/glib/FileSystemGlib.cpp
++++ b/Source/WTF/wtf/glib/FileSystemGlib.cpp
+@@ -87,6 +87,16 @@
+         return { };
+     return CString(unsafeMakeSpan(readBuffer, static_cast<size_t>(result)));
+ }
++#elif OS(MOCHIOS)
++// Existing SDK runtime extension, also exported by the shared.6 candidate.
++// This is a frozen process-local name, never authority to execute a helper.
++extern "C" const char* getexecname();
++
++CString currentExecutablePath()
++{
++    const char* path = getexecname();
++    return path ? CString(path) : CString();
++}
+ #elif OS(UNIX)
+ #if OS(NETBSD)
+ #define _PROC_CURPROC_PATH "/proc/curproc/exe"
+diff --git a/Source/JavaScriptCore/CMakeLists.txt b/Source/JavaScriptCore/CMakeLists.txt
+--- a/Source/JavaScriptCore/CMakeLists.txt
++++ b/Source/JavaScriptCore/CMakeLists.txt
+@@ -1851,6 +1851,15 @@
+ 
+ WEBKIT_COMPUTE_SOURCES(JavaScriptCore)
+ 
++# The PCH subtarget also includes staged framework headers. The parent target's
++# later framework dependencies do not order this separate object library.
++if (CMAKE_SYSTEM_NAME STREQUAL "mochiOS")
++    list(APPEND JavaScriptCore_DEPENDENCIES
++        JavaScriptCore_CopyHeaders
++        JavaScriptCore_CopyPrivateHeaders
++    )
++endif ()
++
+ WEBKIT_DEFINE_SUBTARGET_WITH_PREFIX(JavaScriptCore JavaScriptCoreJIT
+     PREFIX JavaScriptCoreJITPrefix.h
+     PREFIX_LANGUAGES CXX
+diff --git a/Source/JavaScriptCore/heap/BlockDirectory.cpp b/Source/JavaScriptCore/heap/BlockDirectory.cpp
+--- a/Source/JavaScriptCore/heap/BlockDirectory.cpp
++++ b/Source/JavaScriptCore/heap/BlockDirectory.cpp
+@@ -69,7 +69,9 @@
+     // FIXME: We should figure out a solution for Windows and PlayStation.
+     // QNX doesn't have mincore(), though the information can be had. But since all mapped
+     // pages are resident, does it matter?
+-#if OS(UNIX) && !PLATFORM(PLAYSTATION) && !OS(QNX) && !OS(HAIKU)
++    // mochiOS has no per-page residency query. Keep the existing unsupported-OS
++    // fallback; process-wide resident memory is not a substitute for mincore().
++#if OS(UNIX) && !PLATFORM(PLAYSTATION) && !OS(QNX) && !OS(HAIKU) && !OS(MOCHIOS)
+     size_t pageSize = WTF::pageSize();
+     ASSERT(!(MarkedBlock::blockSize % pageSize));
+     auto numberOfPagesInMarkedBlock = MarkedBlock::blockSize / pageSize;
+diff --git a/Source/JavaScriptCore/runtime/JSCBytecodeCacheVersion.cpp b/Source/JavaScriptCore/runtime/JSCBytecodeCacheVersion.cpp
+--- a/Source/JavaScriptCore/runtime/JSCBytecodeCacheVersion.cpp
++++ b/Source/JavaScriptCore/runtime/JSCBytecodeCacheVersion.cpp
+@@ -31,7 +31,7 @@
+ #include <wtf/NeverDestroyed.h>
+ #include <wtf/text/SuperFastHash.h>
+ 
+-#if OS(UNIX)
++#if OS(UNIX) && !OS(MOCHIOS)
+ #include <dlfcn.h>
+ #if OS(DARWIN)
+ #include <mach-o/dyld.h>
+@@ -68,7 +68,7 @@
+         }
+         cacheVersion.construct(0);
+         dataLogLnIf(JSCBytecodeCacheVersionInternal::verbose, "Failed to get UUID for JavaScriptCore framework");
+-#elif OS(UNIX) && !PLATFORM(PLAYSTATION) && !OS(HAIKU) && !OS(QNX)
++#elif OS(UNIX) && !PLATFORM(PLAYSTATION) && !OS(HAIKU) && !OS(QNX) && !OS(MOCHIOS)
+         auto result = ([&] -> std::optional<uint32_t> {
+             Dl_info info { };
+             if (!dladdr(jsFunctionAddr, &info))
+diff --git a/Source/JavaScriptCore/runtime/Options.cpp b/Source/JavaScriptCore/runtime/Options.cpp
+--- a/Source/JavaScriptCore/runtime/Options.cpp
++++ b/Source/JavaScriptCore/runtime/Options.cpp
+@@ -991,6 +991,13 @@
+     if (Options::softReservedZoneSize() < Options::reservedZoneSize() + minimumReservedZoneSize)
+         Options::softReservedZoneSize() = Options::reservedZoneSize() + minimumReservedZoneSize;
+ 
++#if OS(MOCHIOS)
++    // The initial native port has no authenticated loaded-image build-ID query.
++    // Do not persist/reuse bytecode under the generic timestamp fallback key.
++    Options::useCodeCache() = false;
++    Options::forceDiskCache() = false;
++#endif
++
+     if (!Options::useCodeCache())
+         Options::diskCachePath() = nullptr;
+ 
+diff --git a/Source/JavaScriptCore/runtime/CodeCache.cpp b/Source/JavaScriptCore/runtime/CodeCache.cpp
+--- a/Source/JavaScriptCore/runtime/CodeCache.cpp
++++ b/Source/JavaScriptCore/runtime/CodeCache.cpp
+@@ -166,7 +166,14 @@
+         source, String(), CacheTypes<UnlinkedCodeBlockType>::codeType, executable->lexicallyScopedFeatures(), scriptMode,
+         derivedContextType, evalContextType, isArrowFunctionContext, codeGenerationMode,
+         std::nullopt);
++#if OS(MOCHIOS)
++    // Lookup may decode provider-supplied disk bytecode before the later option
++    // check. Avoid that path entirely while native build identification is absent.
++    UnlinkedCodeBlockType* unlinkedCodeBlock = Options::useCodeCache()
++        ? m_sourceCode.findCacheAndUpdateAge<UnlinkedCodeBlockType>(vm, key) : nullptr;
++#else
+     UnlinkedCodeBlockType* unlinkedCodeBlock = m_sourceCode.findCacheAndUpdateAge<UnlinkedCodeBlockType>(vm, key);
++#endif
+     if (unlinkedCodeBlock && Options::useCodeCache()) {
+         unsigned lineCount = unlinkedCodeBlock->lineCount();
+         unsigned startColumn = unlinkedCodeBlock->startColumn() + source.startColumn().oneBasedInt();
+diff --git a/Source/WTF/wtf/FileHandle.cpp b/Source/WTF/wtf/FileHandle.cpp
+--- a/Source/WTF/wtf/FileHandle.cpp
++++ b/Source/WTF/wtf/FileHandle.cpp
+@@ -28,6 +28,7 @@
+ 
+ #include <wtf/FileSystem.h>
+ #include <wtf/MappedFileData.h>
++#include <cerrno>
+ 
+ namespace WTF::FileSystemImpl {
+ 
+@@ -37,8 +38,17 @@
+     : m_handle(handle)
+ {
+ #if USE(FILE_LOCK)
++#if OS(MOCHIOS)
++    // Never expose a valid, unlocked handle when the caller required a lock.
++    if (lockMode && !lock(lockMode)) {
++        int lockError = errno;
++        close();
++        errno = lockError;
++    }
++#else
+     if (lockMode)
+         lock(lockMode);
++#endif
+ #else
+     UNUSED_PARAM(lockMode);
+ #endif
+diff --git a/Source/WebKit/UIProcess/wpe/AcceleratedBackingStore.cpp b/Source/WebKit/UIProcess/wpe/AcceleratedBackingStore.cpp
+--- a/Source/WebKit/UIProcess/wpe/AcceleratedBackingStore.cpp
++++ b/Source/WebKit/UIProcess/wpe/AcceleratedBackingStore.cpp
+@@ -214,6 +214,7 @@
+     auto width = wpe_buffer_get_width(buffer.get());
+     auto height = wpe_buffer_get_height(buffer.get());
+ 
++#if USE(LIBDRM) || OS(ANDROID)
+     if (WPE_IS_BUFFER_DMA_BUF(buffer.get())) {
+         auto* dmaBuffer = WPE_BUFFER_DMA_BUF(buffer.get());
+         SkAlphaType alphaType = kPremul_SkAlphaType;
+@@ -221,6 +222,7 @@
+             alphaType = kOpaque_SkAlphaType;
+         return SkImageInfo::Make(width, height, kBGRA_8888_SkColorType, alphaType, SkColorSpace::MakeSRGB());
+     }
++#endif
+ 
+     if (WPE_IS_BUFFER_SHM(buffer.get())) {
+         SkAlphaType alphaType = kPremul_SkAlphaType;
+diff --git a/Source/WTF/wtf/posix/FileSystemPOSIX.cpp b/Source/WTF/wtf/posix/FileSystemPOSIX.cpp
+--- a/Source/WTF/wtf/posix/FileSystemPOSIX.cpp
++++ b/Source/WTF/wtf/posix/FileSystemPOSIX.cpp
+@@ -89,7 +89,21 @@
+     else if (permission == FileAccessPermission::All)
+         permissionFlag |= (S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH);
+ 
++#if OS(MOCHIOS)
++    // Acquire the open-description lock before destroying existing contents.
++    bool truncateAfterLock = lockMode && (platformFlag & O_TRUNC);
++    if (truncateAfterLock)
++        platformFlag &= ~O_TRUNC;
++    auto handle = FileHandle::adopt(open(fsRep.data(), platformFlag, permissionFlag), lockMode);
++    if (handle && truncateAfterLock && !handle.truncate(0)) {
++        int truncateError = errno;
++        handle = FileHandle { };
++        errno = truncateError;
++    }
++    return handle;
++#else
+     return FileHandle::adopt(open(fsRep.data(), platformFlag, permissionFlag), lockMode);
++#endif
+ }
+ 
+ std::optional<WallTime> fileCreationTime(const String& path)
+diff --git a/Source/WebKit/PlatformWPE.cmake b/Source/WebKit/PlatformWPE.cmake
+--- a/Source/WebKit/PlatformWPE.cmake
++++ b/Source/WebKit/PlatformWPE.cmake
+@@ -145,6 +145,14 @@
+     )
+ 
+     WEBKIT_BUILD_PDFJS_GRESOURCES(${WebKit_DERIVED_SOURCES_DIR})
++endif ()
++
++if (CMAKE_SYSTEM_NAME STREQUAL "mochiOS")
++    # The data source is compiled by WebKitShared, but NetworkProcess includes
++    # its companion header. Forward the generation edge to every split target.
++    list(APPEND WebKit_HEADERS
++        ${WebKit_DERIVED_SOURCES_DIR}/WebKitDirectoryInputStreamData.h
++    )
+ endif ()
+ 
+ set(WebKit_DirectoryInputStream_DATA
+@@ -347,6 +355,13 @@
+ endif ()
+ 
+ # To generate WebKitEnumTypes.h we want to use all installed headers, except WebKitEnumTypes.h itself.
++if (CMAKE_SYSTEM_NAME STREQUAL "mochiOS")
++    list(APPEND WebKit_HEADERS
++        ${WPE_API_INSTALLED_HEADERS}
++        ${WPE_WEB_PROCESS_EXTENSION_API_INSTALLED_HEADERS}
++    )
++endif ()
++
+ set(WPE_ENUM_GENERATION_HEADERS ${WPE_API_INSTALLED_HEADERS})
+ list(REMOVE_ITEM WPE_ENUM_GENERATION_HEADERS ${DERIVED_SOURCES_WPE_API_DIR}/WebKitEnumTypes.h)
+ add_custom_command(
+diff --git a/Source/cmake/WebKitMacros.cmake b/Source/cmake/WebKitMacros.cmake
+--- a/Source/cmake/WebKitMacros.cmake
++++ b/Source/cmake/WebKitMacros.cmake
+@@ -259,6 +259,13 @@
+ function(WEBKIT_DEFINE_SUBTARGET _target _parent)
+     add_library(${_target} OBJECT)
+     target_sources(${_target} PRIVATE ${${_parent}_HEADERS} ${ARGN})
++    if (CMAKE_SYSTEM_NAME STREQUAL "mochiOS")
++        # Generated binding headers are derived sources, not framework headers.
++        # Every split target must wait for them before compiling its sources/PCH.
++        set(_generated_headers ${${_parent}_DERIVED_SOURCES})
++        list(FILTER _generated_headers INCLUDE REGEX "\\.h$")
++        target_sources(${_target} PRIVATE ${_generated_headers})
++    endif ()
+     target_include_directories(${_target} PRIVATE $<TARGET_PROPERTY:${_parent},INCLUDE_DIRECTORIES>)
+     target_include_directories(${_target} SYSTEM PRIVATE ${${_parent}_SYSTEM_INCLUDE_DIRECTORIES})
+     target_compile_definitions(${_target} PRIVATE ${_parent}_EXPORTS $<TARGET_PROPERTY:${_parent},COMPILE_DEFINITIONS>)

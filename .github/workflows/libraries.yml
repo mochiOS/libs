@@ -23,6 +23,8 @@ jobs:
     outputs:
       sdk_ready: ${{ steps.plan.outputs.sdk_ready }}
       needs_build: ${{ steps.plan.outputs.needs_build }}
+      needs_publication: ${{ steps.plan.outputs.needs_publication }}
+      needs_sdk_check: ${{ steps.plan.outputs.needs_sdk_check }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -53,6 +55,10 @@ jobs:
           plan = json.loads(Path('out/plan.json').read_text())
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write(('New build inputs detected.\n' if plan['needs_build'] else 'All selected build revisions are already published.\n') if plan['ready'] else '**Build/publication blocked:** ' + plan['blocked_reason'] + '\n')
+              if plan.get('needs_sdk_check'):
+                  summary.write('Published libraries from earlier SDKs will be checked with the current consumer linker.\n')
+              for name, reason in plan.get('publication_holds', {}).items():
+                  summary.write(f'- {name}: build enabled, publication held. {reason}\n')
               for name, reason in plan.get('blocked_ports', {}).items():
                   summary.write(f'**{name} remains unavailable:** {reason}\n')
               for item in plan['packages']:
@@ -68,9 +74,9 @@ jobs:
           retention-days: 7
   build:
     needs: plan
-    if: needs.plan.outputs.sdk_ready == 'true' && needs.plan.outputs.needs_build == 'true'
+    if: needs.plan.outputs.sdk_ready == 'true' && (needs.plan.outputs.needs_build == 'true' || needs.plan.outputs.needs_sdk_check == 'true')
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 360
     permissions:
       contents: read
       packages: read
@@ -85,9 +91,39 @@ jobs:
         with:
           name: frozen-plan
           path: out
+      - name: Reserve space for engine builds on disposable hosted runners
+        if: runner.environment == 'github-hosted'
+        run: |
+          if python3 -c 'import json,sys; p=json.load(open("out/plan.json")); sys.exit(0 if any(x["name"] == "wpewebkit" for x in p["packages"]) else 1)'; then
+            sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          fi
+          df -h .
       - name: Restore reviewed development SDK
         if: inputs.sdk_candidate == true
         run: python3 tools/sdk_candidate.py restore
+      - name: Select verified development bundle cache
+        id: bundle-cache-key
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'tools')
+          import libs
+          plan = json.loads(Path('out/plan.json').read_text())
+          libs.validate_plan(libs.ROOT, plan)
+          prefix = 'mochios-verified-bundles-v2-Linux-' + libs.identity(plan['sdk']) + '-'
+          key = prefix + libs.identity([p['input_id'] for p in plan['packages']])
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('prefix=' + prefix + '\n')
+              output.write('key=' + key + '-' + os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT'] + '\n')
+          PYTHON
+      - name: Restore verified candidate bundles
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: out/verified-cache
+          key: ${{ steps.bundle-cache-key.outputs.key }}
+          restore-keys: ${{ steps.bundle-cache-key.outputs.prefix }}
       - name: Authenticate only the host runner for the pinned builder image
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,7 +131,15 @@ jobs:
       - name: Build without mounting the OS workspace
         env:
           GH_TOKEN: ${{ github.token }} # Read-only release cache access; not passed into containers.
+          MOCHIOS_LIBS_VERIFIED_CACHE: '1'
         run: python3 tools/libs.py build
+      - name: Save completed development bundles even if a later build fails
+        if: ${{ !cancelled() && hashFiles('out/verified-cache-updated') != '' }}
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: out/verified-cache
+          key: ${{ steps.bundle-cache-key.outputs.key }}
       - name: Retain cross-build failure evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -109,6 +153,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - run: python3 tools/releases.py verify
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: verified-libraries
@@ -119,7 +165,7 @@ jobs:
   release-policy:
     name: Verify release approval policy
     needs: plan
-    if: inputs.sdk_candidate != true && github.ref == 'refs/heads/main' && needs.plan.outputs.sdk_ready == 'true' && needs.plan.outputs.needs_build == 'true'
+    if: inputs.sdk_candidate != true && github.ref == 'refs/heads/main' && needs.plan.outputs.sdk_ready == 'true' && needs.plan.outputs.needs_publication == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -139,7 +185,7 @@ jobs:
   release:
     name: Publish verified libraries after approval
     needs: [plan, build, release-policy]
-    if: inputs.sdk_candidate != true && github.repository == 'mochiOS/libs' && github.ref == 'refs/heads/main' && needs.plan.outputs.needs_build == 'true'
+    if: inputs.sdk_candidate != true && github.repository == 'mochiOS/libs' && github.ref == 'refs/heads/main' && needs.plan.outputs.needs_publication == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment:
@@ -168,6 +214,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/release_approval.py
       - name: Reverify the exact build artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 tools/releases.py verify
       - name: Publish the approved library plan
         env:
@@ -181,7 +229,11 @@ jobs:
           plan = json.loads(Path('out/plan.json').read_text())
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write('## Published libraries\n\n')
+              import tomllib
+              catalog = tomllib.loads(Path('libraries.toml').read_text())['libraries']
               for package in plan['packages']:
+                  if catalog[package['name']].get('publication_hold'):
+                      continue
                   tag = package['release']
                   summary.write(f'- [{tag}](https://github.com/mochiOS/libs/releases/tag/{tag})\n')
           PY

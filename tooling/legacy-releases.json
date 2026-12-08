@@ -1,0 +1,102 @@
+{
+  "brotli-1.2.1-r8": {
+    "contract": "df20fa5b4d1a5057981cf060b8a9e35680a54611396e5eb86d61cdfb4327e048",
+    "input_id": "9e75c7b80385efdf4876fe6273bf03f2ba3a3ba98b11755fb2d2a811eaa86329"
+  },
+  "expat-2.10.0-r5": {
+    "contract": "a01940d06367321865de078ef9f09925362098a1b2ae4ccede8ecec7f6f018f1",
+    "input_id": "44b57a9ef29adbfbc7431958aa2e05f2dc9c7ac3cfb75cd2d10576fdea783128"
+  },
+  "fontconfig-2.18.3-r5": {
+    "contract": "f230f389004b351181a909d9fef5cbd45d77096c95182f0eaf30f802b462620c",
+    "input_id": "e240f9218f6402a5fc551b97f5b93906c74193624239a036e1fe61d6c878e20e"
+  },
+  "freetype-2.15.0-r8": {
+    "contract": "b301e78a8fdc2b68b10402aa7ea1d29dc047328d1ae27509c0517c01c4b0256f",
+    "input_id": "8ee2ba80927769eabdf16f38f952505ffba6c3e577ba81a27de9cdfcf43ebe64"
+  },
+  "gettext-runtime-1.0-r9": {
+    "contract": "20194a8d694ff656c2d21ebded12cc8b4ae7c704bbffe32b64d5905d9a9dfc87",
+    "input_id": "c886614cdb1192e02b07173a9351e247a6960de6cc9d5b4f7fff5cfbfedff22e"
+  },
+  "glib-2.90.1-r12": {
+    "contract": "6162c67b98082a5ad969ef903347637c5680072fe1ac21b47eb990e0b30fb9e8",
+    "input_id": "9e0d559c60dfd9cbb3d4aca8bd2c76a75a7893e1eb7f841d4373fc7893807275"
+  },
+  "harfbuzz-15.1.0-r7": {
+    "contract": "8df4196f0e836eb0c4fd5f0383c4f24a2949d1dca5618ead0cac2746035484d8",
+    "input_id": "a65df48e21e406232be3f7adbd54bf7146352eba746340b900d2e23639c85fb8"
+  },
+  "icu-77.1-r5": {
+    "contract": "8763231d036780bee0abfbd7e954cd785b44c865bfc95a067ae4f524df6b5720",
+    "input_id": "841b39b9f2e1723b17ff232ba35278c3d2458ed8a98e8bdb395133645d00b18e"
+  },
+  "libffi-3.8.0-r8": {
+    "contract": "ec3b20ed9403c8c55ed208fdf216321a8c306f6f85a352efd4a3d3c97dd69cda",
+    "input_id": "8cd5dd8b57b2f46b908c386608d092d55673e4a8f9bd2bf6090ce1d2e5ad10a2"
+  },
+  "libgcrypt-1.12.4-r6": {
+    "contract": "e83174a5f56bd7f891bbffbaee34b6a4ab44019dcb8fb350cb63645423ce4b7e",
+    "input_id": "198a03b7d75b07e5266fd3a2b24d8b2657f7d8ae8d6bc1a4253b32ed9b4c9ae3"
+  },
+  "libgpg-error-1.61-r6": {
+    "contract": "bb1309600a2219b09ef6e0d1fdb56a620d861d37cbc0f4e27b189cdc72df9a21",
+    "input_id": "29c7c467c5ef1833b9ea065bf79216826e0cf76a83b11733431305bd66eef386"
+  },
+  "libiconv-1.19.1-r8": {
+    "contract": "ceeb8642fe959f7e48b93f1f3a606a5ca97d5959f3e5e80a4b111b39bd0ca9c0",
+    "input_id": "8c7d9a5f394220af8871a4a1c0a8d6884f3b0e233ae0b3d33d688abfa8e65f51"
+  },
+  "libidn2-2.3.8-r6": {
+    "contract": "e687fcf627dd2b53f4754cbcf7d5911763b07dec7e4831a5435773e7819358ff",
+    "input_id": "befd83eb1cdc225bfba97f60fbbe5eb367ea93ae8a5f207674a6cf447260238b"
+  },
+  "libjpeg-turbo-3.2.1-r8": {
+    "contract": "d7a667f64706a8c79b6348ca7182386a1eccbbaf5bf96fc6a1ded042696aaa10",
+    "input_id": "3e72c356cd303cad5623fc6f9ebc9b0118e142d68ec4e127c9e6ba2be714e74c"
+  },
+  "libpng-1.6.59-r10": {
+    "contract": "074143ec4aa049b3d7b62f54d861c2bef68f6c5bb5d9a0ea9e4e892e33d9643d",
+    "input_id": "0a82918293f5c7edc26b30f7e16448e24e5612fe310466c758a10fc182d541d7"
+  },
+  "libpsl-0.23.3-r6": {
+    "contract": "38dbf130920ccd4ba45bc592941cb65ea560d6187a5524a662b64cd1afddba49",
+    "input_id": "b8bd5604fca8757097f8603a0c56bea48645a43e3549aa05e5d8ca2764708ee7"
+  },
+  "libtasn1-4.21.0-r5": {
+    "contract": "3bfb9323ddcf97792fbedb14479a54baa62f51d2730201700e9b64aede901079",
+    "input_id": "5fc0122f5c44f8f9f0657991af05f670ac727db7354b5ca3f75bd9fa40b4ceb1"
+  },
+  "libunistring-1.5-r6": {
+    "contract": "4fed68dff463af95701e2c52fea1399ea87fbd1a6c17cfc0edbae947b46bc8ea",
+    "input_id": "a057fd95c8400e0245c5226c90768e673c8c856f9860bcc8dc7295acb6115c0d"
+  },
+  "libwebp-1.6.0-r8": {
+    "contract": "c4368cc7d7d982f1550bb61dfb53909524b0c58671460ed4c274a9b5383b8a65",
+    "input_id": "cca5ab0a5bf9cb789e9bf39942552edbf989de3483ee028ce5a8f0edbbdd92d9"
+  },
+  "libxml2-2.15.4-r10": {
+    "contract": "53b2bcaf7b14d694c6da6441b0add9acad7a541ce349e1338b0f5704217b68c3",
+    "input_id": "cb7d18a20c45482844d27bdf77b6eb4ef2d6fc502627dc7f258d62081a82e821"
+  },
+  "nghttp2-1.71.0-r7": {
+    "contract": "a881581bd2cbcde9ba265bc070ff2739addd2b1fb594c811632f0bdf73bd7acf",
+    "input_id": "8115440e1aeb99649f303edc842a377c5883236dd4b026d9567b6da91019142f"
+  },
+  "pcre2-10.49-r8": {
+    "contract": "ee863c8c2f247c6f1a0f2177ba0188ab269e226a31cab319a79446f06558c34a",
+    "input_id": "8f2b5c13a1089a28595b1a149cd73da471263618181d5997720ef3a0d3c3c522"
+  },
+  "sqlite-3.54.1-r7": {
+    "contract": "d32bcec89a1e8a808ea22eda99ce1b30a11944e9e641877c2df77fa48b148ed1",
+    "input_id": "faa0a0959eff79169880cf398773e3d0e1e2f92b2df5cc4c1be8f5382a3a290a"
+  },
+  "xkbcommon-1.13.2-r1": {
+    "contract": "84b3616554153ee33036c0fc65bc9a2f8165a1363d524063b30be2204af13b19",
+    "input_id": "0d623d7bc4f35ced9211d562b07fec19f5d239a1fd90af7e943eec0ff23bd672"
+  },
+  "zlib-1.3.2-r10": {
+    "contract": "c136f64cf1eb73eda7058147b611780b53ec447a0d13b3517a2082c71a4ff8a1",
+    "input_id": "e1f6a7d276d5d15b0ee1b670de7e0bd3f4945e5597386f1e76eaef47d58aa074"
+  }
+}

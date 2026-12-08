@@ -11,15 +11,22 @@ git = "https://gitlab.freedesktop.org/mesa/mesa.git"
 tag_pattern = '^mesa-(?P<version>[0-9]+\.[0-9]*[02468]\.[0-9]+)$'
 source_archive = "https://archive.mesa3d.org/mesa-{version}.tar.xz"
 revision = 1
-enabled = false
-reason = "Requires shared.5 private loader and secure_getenv; built only with the reviewed development SDK until that SDK is released"
+enabled = true
 recipe = "recipes/mesa/recipe.json"
-dependencies = []
+dependencies = ["pcre2"]
+
+[libraries.epoxy]
+git = "https://github.com/anholt/libepoxy.git"
+tag_pattern = '^(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+revision = 4
+enabled = true
+recipe = "recipes/epoxy/recipe.json"
+dependencies = ["mesa"]
 
 [libraries.zlib]
 git = "https://github.com/madler/zlib.git"
 tag_pattern = '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
-revision = 11
+revision = 10
 enabled = true
 recipe = "recipes/zlib/recipe.json"
 dependencies = []
@@ -27,7 +34,7 @@ dependencies = []
 [libraries.libpng]
 git = "https://github.com/pnggroup/libpng.git"
 tag_pattern = '^v(?P<version>1\.6\.[0-9]+)$'
-revision = 11
+revision = 10
 enabled = true
 recipe = "recipes/libpng/recipe.json"
 dependencies = ["zlib"]
@@ -35,7 +42,7 @@ dependencies = ["zlib"]
 [libraries.pcre2]
 git = "https://github.com/PCRE2Project/pcre2.git"
 tag_pattern = '^pcre2-(?P<version>[0-9]+\.[0-9]+)$'
-revision = 9
+revision = 8
 enabled = true
 recipe = "recipes/pcre2/recipe.json"
 dependencies = []
@@ -53,7 +60,7 @@ dependencies = []
 git = "https://https.git.savannah.gnu.org/git/libiconv.git"
 tag_pattern = '^v(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)$'
 source_archive = "https://ftp.gnu.org/gnu/libiconv/libiconv-{version}.tar.gz"
-revision = 9
+revision = 8
 enabled = true
 recipe = "recipes/libiconv/recipe.json"
 dependencies = []
@@ -62,7 +69,7 @@ dependencies = []
 git = "https://https.git.savannah.gnu.org/git/gettext.git"
 tag_pattern = '^v(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)$'
 source_archive = "https://ftp.gnu.org/gnu/gettext/gettext-{version}.tar.gz"
-revision = 10
+revision = 9
 enabled = true
 recipe = "recipes/gettext-runtime/recipe.json"
 dependencies = ["libiconv"]
@@ -79,7 +86,7 @@ submodules = { "subprojects/gvdb" = { git = "https://gitlab.gnome.org/GNOME/gvdb
 [libraries.libjpeg-turbo]
 git = "https://github.com/libjpeg-turbo/libjpeg-turbo.git"
 tag_pattern = '^(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
-revision = 9
+revision = 8
 enabled = true
 recipe = "recipes/libjpeg-turbo/recipe.json"
 dependencies = []
@@ -87,7 +94,7 @@ dependencies = []
 [libraries.libwebp]
 git = "https://github.com/webmproject/libwebp.git"
 tag_pattern = '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
-revision = 9
+revision = 8
 enabled = true
 recipe = "recipes/libwebp/recipe.json"
 dependencies = []
@@ -95,7 +102,7 @@ dependencies = []
 [libraries.brotli]
 git = "https://github.com/google/brotli.git"
 tag_pattern = '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
-revision = 9
+revision = 8
 enabled = true
 recipe = "recipes/brotli/recipe.json"
 dependencies = []
@@ -103,7 +110,7 @@ dependencies = []
 [libraries.libxml2]
 git = "https://gitlab.gnome.org/GNOME/libxml2.git"
 tag_pattern = '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
-revision = 11
+revision = 10
 enabled = true
 recipe = "recipes/libxml2/recipe.json"
 dependencies = ["libiconv"]
@@ -111,7 +118,7 @@ dependencies = ["libiconv"]
 [libraries.freetype]
 git = "https://github.com/freetype/freetype.git"
 tag_pattern = '^VER-(?P<version>[0-9]+-[0-9]+-[0-9]+)$'
-revision = 9
+revision = 8
 enabled = true
 recipe = "recipes/freetype/recipe.json"
 dependencies = ["zlib", "libpng", "brotli"]
@@ -121,7 +128,7 @@ submodules = { "subprojects/dlg" = { git = "https://github.com/nyorain/dlg.git",
 git = "https://github.com/nghttp2/nghttp2.git"
 tag_pattern = '^v(?P<version>1\.[0-9]+\.[0-9]+)$'
 source_archive = "https://github.com/nghttp2/nghttp2/archive/refs/tags/v{version}.tar.gz"
-revision = 8
+revision = 7
 enabled = true
 recipe = "recipes/nghttp2/recipe.json"
 dependencies = []
@@ -129,7 +136,7 @@ dependencies = []
 [libraries.sqlite]
 git = "https://github.com/sqlite/sqlite.git"
 tag_pattern = '^version-(?P<version>3\.[0-9]+\.[0-9]+)$'
-revision = 8
+revision = 7
 enabled = true
 recipe = "recipes/sqlite/recipe.json"
 dependencies = []
@@ -138,7 +145,7 @@ dependencies = []
 git = "https://https.git.savannah.gnu.org/git/libunistring.git"
 tag_pattern = '^v(?P<version>[0-9]+\.[0-9]+(?:\.[0-9]+)?)$'
 source_archive = "https://ftp.gnu.org/gnu/libunistring/libunistring-{version}.tar.gz"
-revision = 7
+revision = 8
 enabled = true
 recipe = "recipes/libunistring/recipe.json"
 dependencies = ["libiconv"]
@@ -147,7 +154,7 @@ dependencies = ["libiconv"]
 git = "https://gitlab.com/libidn/libidn2.git"
 tag_pattern = '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
 source_archive = "https://ftp.gnu.org/gnu/libidn/libidn2-{version}.tar.gz"
-revision = 7
+revision = 8
 enabled = true
 recipe = "recipes/libidn2/recipe.json"
 dependencies = ["libunistring", "libiconv"]
@@ -155,7 +162,7 @@ dependencies = ["libunistring", "libiconv"]
 [libraries.libpsl]
 git = "https://github.com/rockdaboot/libpsl.git"
 tag_pattern = '^(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
-revision = 7
+revision = 8
 enabled = true
 recipe = "recipes/libpsl/recipe.json"
 dependencies = ["libidn2", "libunistring", "libiconv"]
@@ -164,24 +171,35 @@ submodules = { "list" = { git = "https://github.com/publicsuffix/list", commit =
 [libraries.libsoup]
 git = "https://gitlab.gnome.org/GNOME/libsoup.git"
 tag_pattern = '^(?P<version>3\.[0-9]*[02468]\.[0-9]+)$'
-revision = 3
+revision = 5
 enabled = true
 recipe = "recipes/libsoup/recipe.json"
 dependencies = ["glib", "glib-networking", "nghttp2", "sqlite", "libpsl", "zlib"]
 
-# Planned ports are visible but never advertised as buildable/published.
+[libraries.wpewebkit]
+git = "https://github.com/WebKit/WebKit.git"
+tag_pattern = '^wpewebkit-(?P<version>[0-9]+\.[0-9]*[02468]\.[0-9]+)$'
+source_archive = "https://wpewebkit.org/releases/wpewebkit-{version}.tar.xz"
+revision = 4
+enabled = true
+publication_hold = "Native engine execution and resource delegation must be verified before release."
+recipe = "recipes/wpewebkit/recipe.json"
+dependencies = ["glib", "harfbuzz", "icu", "libjpeg-turbo", "epoxy", "libgcrypt", "libsoup", "libtasn1", "xkbcommon", "libxml2", "libpng", "sqlite", "libwebp", "zlib", "freetype", "fontconfig", "expat"]
+
 [libraries.webkit]
 git = "https://github.com/WebKit/WebKit.git"
 tag_pattern = '^wpewebkit-(?P<version>[0-9]+\.[0-9]*[02468]\.[0-9]+)$'
-revision = 2
-enabled = false
-reason = "Uses the standard libs recipe pipeline; native backend and graphics dependencies are not yet ported"
-dependencies = ["glib", "libpng"]
+source_archive = "https://wpewebkit.org/releases/wpewebkit-{version}.tar.xz"
+revision = 9
+enabled = true
+publication_hold = "Native engine execution and resource delegation must be verified before release."
+recipe = "engines/webkit/recipe.json"
+dependencies = ["wpewebkit"]
 
 [libraries.glib-networking]
 git = "https://gitlab.gnome.org/GNOME/glib-networking.git"
 tag_pattern = '^(?P<version>2\.[0-9]*[02468]\.[0-9]+)$'
-revision = 2
+revision = 4
 enabled = true
 recipe = "recipes/glib-networking/recipe.json"
 dependencies = ["glib"]
@@ -206,7 +224,7 @@ dependencies = ["expat", "freetype"]
 git = "https://github.com/unicode-org/icu.git"
 tag_pattern = '^release-(?P<version>[0-9]+-[0-9]+)$'
 source_archive = "https://github.com/unicode-org/icu/releases/download/release-{version_dash}/icu4c-{version_underscore}-src.tgz"
-revision = 6
+revision = 5
 enabled = true
 recipe = "recipes/icu/recipe.json"
 dependencies = []
@@ -242,7 +260,7 @@ dependencies = ["libgpg-error"]
 git = "https://gitlab.com/gnutls/libtasn1.git"
 tag_pattern = '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
 source_archive = "https://ftp.gnu.org/gnu/libtasn1/libtasn1-{version}.tar.gz"
-revision = 6
+revision = 5
 enabled = true
 recipe = "recipes/libtasn1/recipe.json"
 dependencies = []
@@ -253,13 +271,4 @@ tag_pattern = '^xkbcommon-(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
 revision = 1
 enabled = true
 recipe = "recipes/xkbcommon/recipe.json"
-dependencies = []
-
-[libraries.epoxy]
-git = "https://github.com/anholt/libepoxy.git"
-tag_pattern = '^(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
-revision = 1
-enabled = false
-reason = "Requires an SDK exporting dlopen/dlsym/dlclose/dlerror and dlfcn.h; published shared.4 does not provide them. Native validation uses an unpublished SDK candidate."
-recipe = "recipes/epoxy/recipe.json"
 dependencies = []
