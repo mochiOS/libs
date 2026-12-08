@@ -256,7 +256,7 @@ def release_requirements(plan):
         manifest = read_published_manifest(package)
         producer = manifest.get('sdk')
         if manifest.get('package') != package or (producer != plan['sdk'] and not compatible_sdk(producer, plan['sdk'])):
-            raise ValueError('Published build inputs changed; increment revision instead of overwriting')
+            raise ValueError(f"Published build inputs changed for {package['release']}; increment revision instead of overwriting")
         if producer != plan['sdk']:
             check = True
     return build, check, publish
