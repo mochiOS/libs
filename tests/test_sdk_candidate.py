@@ -59,6 +59,34 @@ class CandidateSDKTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 sdk_candidate.validate_run(run, self.policy)
 
+    def test_fetch_selects_archive_for_target_and_supports_older_runs(self):
+        target_artifact = 'shared-sdk-x86_64-unknown-mochios'
+        for selected, expected in [(None, 'shared-sdk'), (target_artifact, target_artifact),
+                                   ('shared-sdk-aarch64-unknown-mochios', None)]:
+            with self.subTest(selected=selected), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                policy = dict(self.policy, enable_libraries=[])
+                policy.pop('artifact_name', None)
+                if selected is not None:
+                    policy['artifact_name'] = selected
+                (root / 'tooling').mkdir()
+                (root / 'tooling/sdk-candidate.json').write_text(json.dumps(policy))
+                shutil.copy2(ROOT / 'sdk.lock.toml', root / 'sdk.lock.toml')
+                artifacts = root / 'artifacts'
+                artifacts.mkdir()
+                self.fixture(artifacts)
+                with (patch.object(libs, 'run', side_effect=[json.dumps(self.run), '']) as gh,
+                      patch.object(sdk_candidate, 'activate_ports')):
+                    if expected is None:
+                        with self.assertRaisesRegex(ValueError, 'Unexpected SDK artifact'):
+                            sdk_candidate.prepare(root, artifacts, fetch=True)
+                        self.assertEqual(gh.call_count, 1)
+                    else:
+                        lock = sdk_candidate.prepare(root, artifacts, fetch=True)
+                        self.assertTrue(lock['development_only'])
+                        command = gh.call_args.args[0]
+                        self.assertEqual(command[command.index('--name') + 1], expected)
+
     def fixture(self, directory):
         name = 'x86_64-mochios-sdk-' + self.policy['version'] + '.tar.gz'
         sdk = dict(format=1, version=self.policy['version'], target=libs.TARGET, abi=libs.ABI,

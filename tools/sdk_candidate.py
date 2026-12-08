@@ -87,8 +87,13 @@ def prepare(root, directory, fetch=False):
     if fetch:
         run = json.loads(libs.run(['gh', 'api', f"repos/{policy['repository']}/actions/runs/{policy['run_id']}"], env=os.environ.copy()))
         validate_run(run, policy)
+        # Older SDK runs used a single artifact. CPU-selectable runs name the
+        # archive artifact separately from the build logs and other targets.
+        artifact_name = policy.get('artifact_name', 'shared-sdk')
+        if artifact_name not in ('shared-sdk', 'shared-sdk-' + libs.TARGET):
+            raise ValueError('Unexpected SDK artifact for ' + libs.TARGET)
         libs.run(['gh', 'run', 'download', str(policy['run_id']), '--repo', policy['repository'],
-                  '--name', 'shared-sdk', '--dir', str(directory)], env=os.environ.copy())
+                  '--name', artifact_name, '--dir', str(directory)], env=os.environ.copy())
         libs.write_json(directory / 'run.json', run)
     validate_run(json.loads((directory / 'run.json').read_text()), policy)
     archive, receipt = validate_artifact(directory, policy)
