@@ -1,12 +1,13 @@
 {
   "format": 1,
   "repository": "mochiOS/devkit",
-  "run_id": 43176713906,
-  "head_sha": "acd23b668df99c1d8550387d0f1f324571daf467",
-  "version": "27.0-dp.1-shared.10",
+  "run_id": 48038610029,
+  "head_sha": "0bed50403c94c8be71188545126744b47e678af3",
+  "artifact_name": "shared-sdk-x86_64-unknown-mochios",
+  "version": "27.0-dp.1-shared.11",
   "sources": {
-    "user": "8ad5926b47f8b1aa2f8ad69125c556923611d848",
-    "mnu": "b2f5636f55f90d0d86ed0eb11c2d9a3ef1b07720"
+    "user": "270eb0ed4e9eb33e7acb8d25372bb029e77c359c",
+    "mnu": "731a581454da377df3463f00e63c72a282588652"
   },
   "features": [
     "private-dlopen",
