@@ -34,11 +34,11 @@ policy. tooling/legacy-releases.json preserves their original input IDs for
 matching recipes and dependencies.
 
 The standard plan includes wpewebkit (WPE engine) and webkit (mochiOS adapter
-and helpers). Both have a publication_hold in libraries.toml pending native
-engine and resource verification. The library workflow builds these candidates
-and caches verified bundles for the exact SDK. The approved release job checks
-the hold before creating or uploading a release. System image staging consumes
-the verified dependency prefix through tools/package_webkit.py.
+and helpers). Both are eligible for development prereleases through the
+library-release approval gate. Before approving a new WebKit build, verify
+the signed helpers, font delegation and local page rendering on mochiOS as
+described in engines/webkit/README.md. System image staging consumes the
+verified dependency prefix through tools/package_webkit.py.
 
 
 Contributing

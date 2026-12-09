@@ -1,23 +1,24 @@
-"""Resolve real WPE registry dependencies while keeping production publication disabled."""
+"""Check the WPE dependency graph and development release policy."""
 from pathlib import Path
 import json
-import shutil
 import sys
-import tempfile
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 import libs
-import sdk_candidate
 class WPEPort(unittest.TestCase):
-    def test_standard_graph_builds_both_registered_ports_with_publication_held(self):
+    def test_standard_graph_includes_both_ports_in_the_approval_gated_release(self):
         catalog = libs.read_catalog(ROOT)
         ordered = libs.order(catalog)
         for name in ['mesa', 'epoxy', 'wpewebkit']:
             self.assertIn(name, libs.transitive_dependencies(catalog, 'webkit'))
             self.assertLess(ordered.index(name), ordered.index('webkit'))
+        plan = libs.make_plan(ROOT)
+        self.assertFalse(plan['sdk'].get('development_only'))
         for name in ['wpewebkit', 'webkit']:
-            self.assertTrue(catalog['libraries'][name]['publication_hold'])
+            self.assertIn(name, ordered)
+            self.assertNotIn(name, plan['publication_holds'])
+        self.assertEqual(plan['sources']['wpewebkit'], plan['sources']['webkit'])
         adapter = libs.recipe(ROOT, catalog['libraries']['webkit'])
         self.assertEqual(adapter['options']['MWK_BACKEND_SOURCES'], 'src/wpe_backend.cpp')
         self.assertEqual(len(adapter['executables']), 2)

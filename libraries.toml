@@ -182,7 +182,6 @@ tag_pattern = '^wpewebkit-(?P<version>[0-9]+\.[0-9]*[02468]\.[0-9]+)$'
 source_archive = "https://wpewebkit.org/releases/wpewebkit-{version}.tar.xz"
 revision = 5
 enabled = true
-publication_hold = "Native engine execution and resource delegation must be verified before release."
 recipe = "recipes/wpewebkit/recipe.json"
 dependencies = ["glib", "harfbuzz", "icu", "libjpeg-turbo", "epoxy", "libgcrypt", "libsoup", "libtasn1", "xkbcommon", "libxml2", "libpng", "sqlite", "libwebp", "zlib", "freetype", "fontconfig", "expat"]
 
@@ -190,9 +189,8 @@ dependencies = ["glib", "harfbuzz", "icu", "libjpeg-turbo", "epoxy", "libgcrypt"
 git = "https://github.com/WebKit/WebKit.git"
 tag_pattern = '^wpewebkit-(?P<version>[0-9]+\.[0-9]*[02468]\.[0-9]+)$'
 source_archive = "https://wpewebkit.org/releases/wpewebkit-{version}.tar.xz"
-revision = 10
+revision = 11
 enabled = true
-publication_hold = "Native engine execution and resource delegation must be verified before release."
 recipe = "engines/webkit/recipe.json"
 dependencies = ["wpewebkit"]
 

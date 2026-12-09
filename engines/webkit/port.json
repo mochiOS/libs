@@ -7,8 +7,8 @@
     "src/wpe_backend.cpp"
   ],
   "patches": [],
-  "status": "native-backend-awaiting-runtime-verification",
-  "note": "Native adapter, host-owned signed helper launch and measured per-process font bootstrap are connected; full-engine native execution remains unverified.",
+  "status": "native-local-render-verified",
+  "note": "The x86_64 mochiOS probe started both signed helpers and rendered Terra's local engine-check page with the measured Web process font bundle. External browsing and production readiness are outside this check.",
   "module_providers": {
     "glib-2.0": "glib",
     "gthread-2.0": "glib",

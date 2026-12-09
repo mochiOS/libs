@@ -20,8 +20,8 @@ builds WebKit. A dependency of Terra is not part of Terra's source build.
 - A production configure requires an actual mochiOS SDK, real WPE and reviewed
   backend sources. None are replaced with dummy successful implementations.
   In particular, an empty backend list cannot produce a shared engine library.
-- The ordinary library workflow selects both WPE and the mochiOS adapter.
-  Their registry entries hold publication pending native engine and resource verification.
+- The ordinary library workflow builds WPE and the mochiOS adapter together.
+  Both use the reviewed development prerelease path on the published x86_64 SDK.
 
 The initial native backend is implemented in `src/wpe_backend.cpp`. It creates
 real headless WPE views, drives their owning GLib context without waiting, and
@@ -38,8 +38,13 @@ origin. It grants no filesystem access. Terra supplies its local engine-check
 page; the engine contains no Terra-specific UI or document.
 
 The registered `webkit` recipe builds this adapter against the independently
-built `wpewebkit` prefix. Native process and rendering verification is tracked
-in `port.json` and is required before publication.
+built `wpewebkit` prefix. The x86_64 mochiOS probe using
+[staging build 48040015015](https://github.com/mochiOS/libs/actions/runs/48040015015)
+and the shared.11 verification SDK started both signed helpers and rendered
+the title and body of `terra:///engine-check` in an 800 × 600 frame. The probe
+then deliberately terminated the Web process to check exit notification.
+The shared.12 SDK has the same compiler and runtime payload as this x86_64
+verification SDK. Each release still needs its own native check.
 
 On mochiOS, Epoxy declares Mesa EGL as an ordinary startup-linked dependency.
 Mesa's initial-exec TLS is therefore installed with the authenticated initial
@@ -145,7 +150,7 @@ The ordinary builder isolates source, SDK and verified dependencies from the OS
 checkout, Git directory and credentials. Target code is not executed on Linux.
 A WebKit runtime package must retain upstream DSOs, helpers, resources and
 notices, and must pass native process/rendering tests before it can be described
-as a working engine. No release is published by this development work.
+as a working engine. The `library-release` reviewer approves publication separately.
 
 ## Local contract checks
 
@@ -206,12 +211,17 @@ The initial application loader derives library search directories from the
 verified manifest; Terra supplies the same System directories to its helpers.
 
 The package generator checks the complete DT_NEEDED closure and retains license
-notices. It does not claim non-code asset delegation is finished: fonts,
-Fontconfig configuration, ICU/locale resources and trust data must be audited
-before a production package can be enabled. Engine publication remains held in the
-production registry. Standalone socket/helper tests are not an HTML rendering
-or full-engine runtime pass. The user verifies `terra:///engine-check` only after
-an updated complete engine build and final Terra link have succeeded.
+notices. The development check covers local HTML and measured fonts. Production
+packaging still requires a broader audit of locale resources and trust data.
+It does not establish external navigation, HTTPS or input coverage.
+
+Before approving a WebKit prerelease, verify the run's frozen plan and the
+inventories in `verified-libraries`. Assemble its dependency prefix and stage
+the System component with the reviewed fonts and notices. Check that only the
+Web helper receives the measured font export. Link Terra's engine probe against
+that prefix and boot the signed image on mochiOS. Record the run ID and image
+digest, confirm that both helpers start, and inspect the captured frame for
+readable page text after navigation finishes. A blank frame fails this check.
 
 ### Native cryptographic randomness
 
@@ -244,4 +254,4 @@ The assembler validates regular SFNT/OpenType inputs, binds every file digest,
 retains the notices and selects the export only for the Web helper. Fontconfig
 uses a relative `fonts` directory within the captured view; physical System
 font paths and another process's view path are not runtime authority.
-This integration still requires native execution and rendering verification.
+The local rendering check exercises this path with the packaged fonts.

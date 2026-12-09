@@ -153,11 +153,19 @@ class SchedulingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'increment revision'):
                 releases.release_requirements(plan)
 
-    def test_unpublished_webkit_is_scheduled_for_build_only(self):
+    def test_webkit_prereleases_require_public_sdk_and_no_hold(self):
         plan = libs.make_plan(ROOT)
-        plan['packages'] = [p for p in plan['packages'] if p['name'] == 'webkit']
+        ports = [p for p in plan['packages'] if p['name'] in ('wpewebkit', 'webkit')]
+        self.assertEqual(len(ports), 2)
         with patch.object(releases, 'release_metadata', return_value=None):
-            self.assertEqual(releases.release_requirements(plan), (True, False, False))
+            for port in ports:
+                with self.subTest(port=port['name']):
+                    single = dict(plan, packages=[port])
+                    self.assertEqual(releases.release_requirements(single), (True, False, True))
+                    held = dict(single, publication_holds={port['name']: 'Awaiting verification'})
+                    self.assertEqual(releases.release_requirements(held), (True, False, False))
+                    candidate = dict(single, sdk=dict(plan['sdk'], development_only=True))
+                    self.assertEqual(releases.release_requirements(candidate), (True, False, False))
 
     def test_moved_baseline_tag_is_rejected_even_if_a_newer_tag_exists(self):
         plan=libs.make_plan(ROOT); old=plan['sources']['zlib']
