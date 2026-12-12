@@ -21,6 +21,8 @@ extern "C" {
 #define MWK_FEATURE_IME UINT64_C(4)
 /** Requires host-owned signed helper launch/termination callbacks. */
 #define MWK_FEATURE_HOST_PROCESSES UINT64_C(8)
+/** Accepts MWK_COMMAND_PREPARE on a fresh view, without navigation. */
+#define MWK_FEATURE_PREPARE UINT64_C(32)
 #define MWK_PROCESS_WEB 1u
 #define MWK_PROCESS_NETWORK 2u
 #define MWK_INPUT_POINTER_MOVE 1u
@@ -56,6 +58,8 @@ extern "C" {
 #define MWK_COMMAND_ZOOM 6u
 /** Trusted host-supplied UTF-8 HTML, loaded with an opaque about:blank origin. */
 #define MWK_COMMAND_LOAD_HTML 7u
+/** Optional once-only hint. No URI, payload, history entry or navigation ID. */
+#define MWK_COMMAND_PREPARE 8u
 #define MWK_HISTORY_CAN_BACK 1u
 #define MWK_HISTORY_CAN_FORWARD 2u
 /** Current history item originated from trusted host HTML, not a remote URI. */

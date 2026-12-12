@@ -31,6 +31,7 @@ struct mwk_context {
 struct mwk_view {
     mwk_context* context; uint64_t id, navigation = 0, highest = 0;
     WebKitWebView* web = nullptr;
+    bool prepare = false, prepared = false;
     std::deque<Pending> pending;
     std::unique_ptr<mwk_frame_ref> latest;
     bool loading = false, failed = false, dirty = false, snapshot = false, committed = false, hostHTML = false;
@@ -179,6 +180,11 @@ static mwk_status view_destroy(mwk_view* v) {
 static mwk_status command(mwk_view* v, const mwk_command* cmd) {
     if (!v || !owner(v->context)) return MWK_WRONG_THREAD;
     if (!cmd || cmd->struct_size < sizeof(*cmd) || (!cmd->text.data && cmd->text.length) || cmd->text.length > 1024*1024) return MWK_INVALID_ARGUMENT;
+    if (cmd->type == MWK_COMMAND_PREPARE) {
+        if (cmd->navigation_id || cmd->text.length || cmd->value != 0) return MWK_INVALID_ARGUMENT;
+        if (!v->highest && !v->prepared) v->prepare = true;
+        return MWK_OK;
+    }
     if (v->pending.size() >= 64) return MWK_BUSY;
     if (cmd->type < MWK_COMMAND_NAVIGATE || cmd->type > MWK_COMMAND_LOAD_HTML) return MWK_UNSUPPORTED;
     if ((cmd->type <= MWK_COMMAND_RELOAD || cmd->type == MWK_COMMAND_LOAD_HTML)) {
@@ -199,6 +205,16 @@ static mwk_status dispatch(mwk_context* c, uint32_t budget) {
     LoopScope scope(c); c->dispatching = true;
     struct Reset { bool& flag; ~Reset() { flag = false; } } reset{c->dispatching};
     for (auto* v : c->views) {
+        if (v->prepare) {
+            v->prepare = false;
+            // Only touch the initial empty document. A real navigation queued
+            // in this dispatch wins. No load, history entry, frame or network I/O.
+            if (!v->highest && !v->prepared) {
+                v->prepared = true;
+                webkit_web_view_evaluate_javascript(v->web, "void 0", -1, nullptr, nullptr,
+                                                    v->cancellation, nullptr, nullptr);
+            }
+        }
         if (!v->pending.empty()) {
             auto& next = v->pending.front();
             if (v->loading && next.type != MWK_COMMAND_ZOOM) webkit_web_view_stop_loading(v->web);
@@ -304,7 +320,7 @@ template<typename... A> struct Guard<mwk_status(*)(A...)> {
 };
 #define SAFE(F) Guard<decltype(&F)>::call<&F>
 extern "C" __attribute__((visibility("hidden"))) const mwk_api* mwk_backend_query() {
-    static const mwk_api api{sizeof(mwk_api),MWK_ABI_MAJOR,MWK_FEATURE_RGBA_FRAME | MWK_FEATURE_ZOOM | MWK_FEATURE_HOST_PROCESSES,
+    static const mwk_api api{sizeof(mwk_api),MWK_ABI_MAJOR,MWK_FEATURE_RGBA_FRAME | MWK_FEATURE_ZOOM | MWK_FEATURE_HOST_PROCESSES | MWK_FEATURE_PREPARE,
         SAFE(context_create),SAFE(context_destroy),SAFE(dispatch),SAFE(view_create),SAFE(view_destroy),SAFE(command),SAFE(resize),SAFE(input),SAFE(acquire),SAFE(release)};
     return &api;
 }
