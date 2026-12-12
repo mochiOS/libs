@@ -241,8 +241,13 @@ static mwk_status input(mwk_view* v, const mwk_input* in) {
     WPEEvent* event = nullptr;
     switch (in->type) {
     case MWK_INPUT_POINTER_MOVE: event = wpe_event_pointer_move_new(WPE_EVENT_POINTER_MOVE,view,WPE_INPUT_SOURCE_MOUSE,time,mods,in->x,in->y,0,0); break;
-    case MWK_INPUT_POINTER_PRESS: case MWK_INPUT_POINTER_RELEASE:
-        event = wpe_event_pointer_button_new(in->type == MWK_INPUT_POINTER_PRESS ? WPE_EVENT_POINTER_DOWN : WPE_EVENT_POINTER_UP,view,WPE_INPUT_SOURCE_MOUSE,time,mods,in->button,in->x,in->y,1); break;
+    case MWK_INPUT_POINTER_PRESS: case MWK_INPUT_POINTER_RELEASE: {
+        const bool down = in->type == MWK_INPUT_POINTER_PRESS;
+        // WPE accepts a nonzero press count only on pointer-down.
+        event = wpe_event_pointer_button_new(down ? WPE_EVENT_POINTER_DOWN : WPE_EVENT_POINTER_UP,
+            view, WPE_INPUT_SOURCE_MOUSE, time, mods, in->button, in->x, in->y, down ? 1u : 0u);
+        break;
+    }
     case MWK_INPUT_SCROLL: event = wpe_event_scroll_new(view,WPE_INPUT_SOURCE_MOUSE,time,mods,in->delta_x,in->delta_y,TRUE,FALSE,in->x,in->y); break;
     case MWK_INPUT_FOCUS: if (in->flags & 1) wpe_view_focus_in(view); else wpe_view_focus_out(view); return MWK_OK;
     case MWK_INPUT_KEY_PRESS: case MWK_INPUT_KEY_RELEASE: {
@@ -264,6 +269,7 @@ static mwk_status input(mwk_view* v, const mwk_input* in) {
             gunichar ch=g_utf8_get_char(p); guint keyval=ch<256?ch:0x01000000|ch;
             for (auto type:{WPE_EVENT_KEYBOARD_KEY_DOWN,WPE_EVENT_KEYBOARD_KEY_UP}) {
                 auto* key=wpe_event_keyboard_new(type,view,WPE_INPUT_SOURCE_KEYBOARD,time,mods,0,keyval);
+                if (!key) return MWK_INVALID_ARGUMENT;
                 wpe_view_event(view,key);wpe_event_unref(key);
             }
             p=g_utf8_next_char(p);
@@ -272,6 +278,7 @@ static mwk_status input(mwk_view* v, const mwk_input* in) {
     }
     default: return MWK_UNSUPPORTED;
     }
+    if (!event) return MWK_INVALID_ARGUMENT;
     wpe_view_event(view,event); wpe_event_unref(event); return MWK_OK;
 }
 static mwk_status acquire(mwk_view* v, mwk_frame* out) {
