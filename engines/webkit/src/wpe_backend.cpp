@@ -211,7 +211,13 @@ static mwk_status dispatch(mwk_context* c, uint32_t budget) {
             // in this dispatch wins. No load, history entry, frame or network I/O.
             if (!v->highest && !v->prepared) {
                 v->prepared = true;
-                webkit_web_view_evaluate_javascript(v->web, "void 0", -1, nullptr, nullptr,
+                // Warm the text shaper and font cache on a detached canvas.
+                // Never insert a node into the document or read page content.
+                static constexpr char warm[] =
+                    "if (location.href === 'about:blank') {"
+                    "void document.createElement('canvas').getContext('2d')?.measureText('M');"
+                    "}";
+                webkit_web_view_evaluate_javascript(v->web, warm, -1, nullptr, nullptr,
                                                     v->cancellation, nullptr, nullptr);
             }
         }
