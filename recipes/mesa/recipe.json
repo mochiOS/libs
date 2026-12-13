@@ -56,6 +56,7 @@
   ],
   "probe": "probe.c",
   "patches": [
-    "mochios.patch"
+    "mochios.patch",
+    "softpipe-lazy-texture-cache.patch"
   ]
 }
