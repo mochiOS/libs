@@ -62,6 +62,16 @@ static void emit(mwk_view* v, uint32_t type, const char* text = "", mwk_status s
     event.reserved = (webkit_web_view_can_go_back(v->web) ? 1u : 0u) | (webkit_web_view_can_go_forward(v->web) ? 2u : 0u);
     auto* item = webkit_back_forward_list_get_current_item(webkit_web_view_get_back_forward_list(v->web));
     if (item && g_object_get_data(G_OBJECT(item), "mochios-host-document")) event.reserved |= MWK_HISTORY_HOST_DOCUMENT;
+    if (type == MWK_EVENT_COMMITTED && !(event.reserved & MWK_HISTORY_HOST_DOCUMENT) && text) {
+        if (!g_ascii_strncasecmp(text, "https://", 8)) {
+            GTlsCertificate* certificate = nullptr;
+            GTlsCertificateFlags errors{};
+            if (webkit_web_view_get_tls_info(v->web, &certificate, &errors) && certificate)
+                event.reserved |= errors ? MWK_TRANSPORT_INSECURE : MWK_TLS_VERIFIED;
+        } else if (!g_ascii_strncasecmp(text, "http://", 7)) {
+            event.reserved |= MWK_TRANSPORT_INSECURE;
+        }
+    }
     v->context->options.event(v->context->options.user, &event);
 }
 static void release_view(mwk_view* v) { if (!--v->references) delete v; }

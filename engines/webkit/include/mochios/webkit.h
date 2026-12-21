@@ -64,6 +64,9 @@ extern "C" {
 #define MWK_HISTORY_CAN_FORWARD 2u
 /** Current history item originated from trusted host HTML, not a remote URI. */
 #define MWK_HISTORY_HOST_DOCUMENT 4u
+/** Main resource only, on COMMITTED. Neither bit means unknown. */
+#define MWK_TLS_VERIFIED 8u
+#define MWK_TRANSPORT_INSECURE 16u
 #define MWK_PIXEL_RGBA8_PREMULTIPLIED 1u
 /** Stable 32-bit status. Nonzero always represents a real rejected/failed call. */
 typedef uint32_t mwk_status;
@@ -79,7 +82,7 @@ typedef struct {
     uint32_t struct_size, type;
     uint64_t view_id, navigation_id;
     mwk_status status;
-    /** History availability flags (MWK_HISTORY_*); remaining bits are zero. */
+    /** History and transport flags. Other bits are zero. */
     uint32_t reserved;
     mwk_string text;
 } mwk_event;
