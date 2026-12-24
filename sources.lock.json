@@ -12,9 +12,9 @@
       "commit": "cd952f49f95bb27154ae77dbb103032d95f6e580"
     },
     "pcre2": {
-      "tag": "pcre2-10.49",
-      "version": "10.49",
-      "commit": "6f9d7c1373262c541324a16a358785b33ef116cf"
+      "tag": "pcre2-10.50",
+      "version": "10.50",
+      "commit": "0553d50c83f3862d5100518110f83ff7f7fe3e49"
     },
     "libffi": {
       "tag": "v3.8.3",
@@ -40,14 +40,14 @@
       }
     },
     "glib": {
-      "tag": "2.90.2",
-      "version": "2.90.2",
-      "commit": "ba72ed0b188741619bfc2ae0a022230981ab2cff"
+      "tag": "2.90.3",
+      "version": "2.90.3",
+      "commit": "a8df3fa38e3ab2518424c703063ba16947b3fe98"
     },
     "libjpeg-turbo": {
-      "tag": "3.2.1",
-      "version": "3.2.1",
-      "commit": "7b4993786d856cbccabfc0ed2f923ba000e326cc"
+      "tag": "3.2.2",
+      "version": "3.2.2",
+      "commit": "1c00544ba99ec151c3f4aa3c93c099f9079950cc"
     },
     "libwebp": {
       "tag": "v1.6.0",
@@ -70,18 +70,18 @@
       "commit": "37515cf56ba3349656049edbed89ffc6f6466f2d"
     },
     "nghttp2": {
-      "tag": "v1.71.0",
-      "version": "1.71.0",
-      "commit": "80dcb8140af050fac91a7e6af4fc6dd013404bd1",
+      "tag": "v1.72.0",
+      "version": "1.72.0",
+      "commit": "f3ba7e87e1c7fa901030199c88bb519ce8f56151",
       "archive": {
-        "url": "https://github.com/nghttp2/nghttp2/archive/refs/tags/v1.71.0.tar.gz",
-        "sha256": "81c3702fdaee37145c875cb6d1288698e4f755558341fc85335d9750fb718f33"
+        "url": "https://github.com/nghttp2/nghttp2/archive/refs/tags/v1.72.0.tar.gz",
+        "sha256": "0c26590f19f5f152fc05e67eef1d9bae41ffb334d813b8fbd0cb88c30178a4c5"
       }
     },
     "sqlite": {
-      "tag": "version-3.54.1",
-      "version": "3.54.1",
-      "commit": "57520227c95396ce39ba6ecaac8d475b78dd3964"
+      "tag": "version-3.55.0",
+      "version": "3.55.0",
+      "commit": "65ceee7c97b1ec3db2c2e76a78f3c254abc1d473"
     },
     "libunistring": {
       "tag": "v1.5",
@@ -107,9 +107,9 @@
       "commit": "c486db8d221cbac55f87508d4da4db4497760997"
     },
     "libsoup": {
-      "tag": "3.8.1",
-      "version": "3.8.1",
-      "commit": "2756d0076654b680d2021a08b9f2bd9d36d7ae1b"
+      "tag": "3.8.2",
+      "version": "3.8.2",
+      "commit": "27fa5759121a68889bc39f598caff3754849ae7a"
     },
     "glib-networking": {
       "tag": "2.90.1",
@@ -154,12 +154,12 @@
       }
     },
     "libgcrypt": {
-      "tag": "libgcrypt-1.12.4",
-      "version": "1.12.4",
-      "commit": "9a53b01742be48c50c3f4340b8e839010bc55d92",
+      "tag": "libgcrypt-1.12.5",
+      "version": "1.12.5",
+      "commit": "d0aa72e24911a06b16bac41af4add878d136e941",
       "archive": {
-        "url": "https://gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-1.12.4.tar.bz2",
-        "sha256": "d77f68f48879510e79a2f65977ccc68981781ea0923e5bdffac2a193ea3d660e"
+        "url": "https://gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-1.12.5.tar.bz2",
+        "sha256": "e44f3071bd66b6b06b7982af42bef28001984f7ea240f9fa74b575202686cbdd"
       }
     },
     "libtasn1": {
@@ -172,9 +172,9 @@
       }
     },
     "xkbcommon": {
-      "tag": "xkbcommon-1.13.2",
-      "version": "1.13.2",
-      "commit": "d1442aaa6b635551182e83c3b55037f4c118c962"
+      "tag": "xkbcommon-1.13.3",
+      "version": "1.13.3",
+      "commit": "0d62b9dd1598fae61c7432501ee038446a4f9cf8"
     },
     "epoxy": {
       "tag": "1.5.10",
@@ -182,30 +182,30 @@
       "commit": "c84bc9459357a40e46e2fec0408d04fbdde2c973"
     },
     "mesa": {
-      "tag": "mesa-26.2.6",
-      "version": "26.2.6",
-      "commit": "8e87a503ebd91408c88596d1b9eeb5f4c0b2088d",
+      "tag": "mesa-26.2.8",
+      "version": "26.2.8",
+      "commit": "36cc09f44f7b267b27c399e039265c21bc98e691",
       "archive": {
-        "url": "https://archive.mesa3d.org/mesa-26.2.6.tar.xz",
-        "sha256": "b9436b3e1a8be76fbd4823dc884f90596ab7c6ac5e1867a305e66ffccfb31a92"
+        "url": "https://archive.mesa3d.org/mesa-26.2.8.tar.xz",
+        "sha256": "58878dbad3a4bf7ec29639f5db8e2905631a52169729282a2f2614adf3cecbcf"
       }
     },
     "wpewebkit": {
-      "tag": "wpewebkit-2.54.2",
-      "version": "2.54.2",
-      "commit": "32717fabcb9dcad9aa00a54ef1f23e41ee64e849",
+      "tag": "wpewebkit-2.54.6",
+      "version": "2.54.6",
+      "commit": "3f1dfdf6ae597b63ac06e648857e7bb259fd6767",
       "archive": {
-        "url": "https://wpewebkit.org/releases/wpewebkit-2.54.2.tar.xz",
-        "sha256": "f3284e19e47fcb5ac8c63c2e1c113dbd65b2423eb8a545f5b345707829004f56"
+        "url": "https://wpewebkit.org/releases/wpewebkit-2.54.6.tar.xz",
+        "sha256": "4f13364740c9fb2d406fb838f5d0369cfc7e9e8037fee5f42b3c7283ac36ffcb"
       }
     },
     "webkit": {
-      "tag": "wpewebkit-2.54.2",
-      "version": "2.54.2",
-      "commit": "32717fabcb9dcad9aa00a54ef1f23e41ee64e849",
+      "tag": "wpewebkit-2.54.6",
+      "version": "2.54.6",
+      "commit": "3f1dfdf6ae597b63ac06e648857e7bb259fd6767",
       "archive": {
-        "url": "https://wpewebkit.org/releases/wpewebkit-2.54.2.tar.xz",
-        "sha256": "f3284e19e47fcb5ac8c63c2e1c113dbd65b2423eb8a545f5b345707829004f56"
+        "url": "https://wpewebkit.org/releases/wpewebkit-2.54.6.tar.xz",
+        "sha256": "4f13364740c9fb2d406fb838f5d0369cfc7e9e8037fee5f42b3c7283ac36ffcb"
       }
     }
   }
