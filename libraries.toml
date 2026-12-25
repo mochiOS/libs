@@ -286,3 +286,11 @@ revision = 1
 enabled = true
 recipe = "recipes/dav1d/recipe.json"
 dependencies = []
+
+[libraries.gstreamer]
+git = "https://github.com/GStreamer/gstreamer.git"
+tag_pattern = '^(?P<version>1\.26\.[0-9]+)$'
+revision = 1
+enabled = true
+recipe = "recipes/gstreamer/recipe.json"
+dependencies = ["glib", "opus", "zlib"]
