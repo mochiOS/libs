@@ -31,6 +31,8 @@ struct mwk_context {
 struct mwk_view {
     mwk_context* context; uint64_t id, navigation = 0, highest = 0;
     WebKitWebView* web = nullptr;
+    uint64_t snapshotNavigation = 0;
+    bool stopping = false;
     bool prepare = false, prepared = false;
     std::deque<Pending> pending;
     std::unique_ptr<mwk_frame_ref> latest;
@@ -80,6 +82,10 @@ static void snapshot_done(GObject* object, GAsyncResult* result, gpointer data) 
     GError* error = nullptr;
     WebKitImage* image = webkit_web_view_get_snapshot_finish(WEBKIT_WEB_VIEW(object), result, &error);
     v->snapshot = false; --v->context->snapshots;
+    if (v->snapshotNavigation != v->navigation || v->failed) {
+        if (image) g_object_unref(image);
+        g_clear_error(&error); release_view(v); return;
+    }
     try {
     if (image && v->web) {
         auto w = webkit_image_get_width(image), h = webkit_image_get_height(image);
@@ -156,7 +162,7 @@ static mwk_status view_create(mwk_context* c, uint64_t id, mwk_view** output) {
     v->cancellation = g_cancellable_new();
     g_signal_connect(v->web, "load-changed", G_CALLBACK(+[](WebKitWebView* web, WebKitLoadEvent event, mwk_view* v) {
         if (event == WEBKIT_LOAD_COMMITTED) {
-            v->committed = true;
+            v->committed = true; v->dirty = true;
             if (v->hostHTML) {
                 auto* item = webkit_back_forward_list_get_current_item(webkit_web_view_get_back_forward_list(web));
                 if (item) g_object_set_data(G_OBJECT(item), "mochios-host-document", GINT_TO_POINTER(1));
@@ -166,7 +172,11 @@ static mwk_status view_create(mwk_context* c, uint64_t id, mwk_view** output) {
         if (event == WEBKIT_LOAD_FINISHED) { v->loading = false; v->dirty = true; if (!v->failed) emit(v, MWK_EVENT_FINISHED); }
     }), v.get());
     g_signal_connect(v->web, "load-failed", G_CALLBACK(+[](WebKitWebView*, WebKitLoadEvent, const char*, GError* e, mwk_view* v)->gboolean {
-        v->failed = true; emit(v, MWK_EVENT_FAILED, e->message, MWK_ENGINE_ERROR); return TRUE;
+        v->loading = false; v->failed = true; emit(v, MWK_EVENT_FAILED, e->message, MWK_ENGINE_ERROR); return TRUE;
+    }), v.get());
+    // Do not wait for every subresource before capturing a committed document.
+    g_signal_connect(v->web, "notify::estimated-load-progress", G_CALLBACK(+[](WebKitWebView*, GParamSpec*, mwk_view* v) {
+        if (v->committed && v->loading) v->dirty = true;
     }), v.get());
     g_signal_connect(v->web, "notify::title", G_CALLBACK(+[](WebKitWebView* web, GParamSpec*, mwk_view* v) { if (v->committed) emit(v, MWK_EVENT_TITLE_CHANGED, webkit_web_view_get_title(web)); }), v.get());
     g_signal_connect(v->web, "web-process-terminated", G_CALLBACK(+[](WebKitWebView*, WebKitWebProcessTerminationReason, mwk_view* v) {
@@ -233,10 +243,13 @@ static mwk_status dispatch(mwk_context* c, uint32_t budget) {
         }
         if (!v->pending.empty()) {
             auto& next = v->pending.front();
-            if (v->loading && next.type != MWK_COMMAND_ZOOM) webkit_web_view_stop_loading(v->web);
-            if (!v->loading || next.type == MWK_COMMAND_ZOOM) {
+            if (v->loading && next.type != MWK_COMMAND_ZOOM && next.type != MWK_COMMAND_STOP && !v->stopping) {
+                v->stopping = true;
+                webkit_web_view_stop_loading(v->web);
+            }
+            if (!v->loading || next.type == MWK_COMMAND_ZOOM || next.type == MWK_COMMAND_STOP) {
                 auto op = std::move(next); v->pending.pop_front();
-                if (op.type <= MWK_COMMAND_RELOAD || op.type == MWK_COMMAND_LOAD_HTML) { v->navigation = op.id; v->failed = false; v->committed = false; v->hostHTML = op.type == MWK_COMMAND_LOAD_HTML; v->loading = true; }
+                if (op.type <= MWK_COMMAND_RELOAD || op.type == MWK_COMMAND_LOAD_HTML) { v->stopping = false; v->navigation = op.id; v->failed = false; v->committed = false; v->hostHTML = op.type == MWK_COMMAND_LOAD_HTML; v->loading = true; }
                 switch (op.type) {
                 case MWK_COMMAND_NAVIGATE: webkit_web_view_load_uri(v->web, op.text.c_str()); break;
                 case MWK_COMMAND_LOAD_HTML: webkit_web_view_load_html(v->web, op.text.c_str(), "about:blank"); break;
@@ -248,7 +261,8 @@ static mwk_status dispatch(mwk_context* c, uint32_t budget) {
                 }
             }
         }
-        if (v->dirty && !v->snapshot && v->navigation) {
+        if (v->dirty && !v->snapshot && v->committed && !v->failed) {
+            v->snapshotNavigation = v->navigation;
             v->dirty = false; v->snapshot = true; ++v->references; ++c->snapshots;
             webkit_web_view_get_snapshot(v->web, WEBKIT_SNAPSHOT_REGION_VISIBLE, WEBKIT_SNAPSHOT_OPTIONS_NONE, v->cancellation, snapshot_done, v);
         }
