@@ -270,3 +270,19 @@ revision = 1
 enabled = true
 recipe = "recipes/xkbcommon/recipe.json"
 dependencies = []
+
+[libraries.opus]
+git = "https://github.com/xiph/opus.git"
+tag_pattern = '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+revision = 1
+enabled = true
+recipe = "recipes/opus/recipe.json"
+dependencies = []
+
+[libraries.dav1d]
+git = "https://github.com/videolan/dav1d.git"
+tag_pattern = '^(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+revision = 1
+enabled = true
+recipe = "recipes/dav1d/recipe.json"
+dependencies = []

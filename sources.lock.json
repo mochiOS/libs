@@ -207,6 +207,16 @@
         "url": "https://wpewebkit.org/releases/wpewebkit-2.54.2.tar.xz",
         "sha256": "f3284e19e47fcb5ac8c63c2e1c113dbd65b2423eb8a545f5b345707829004f56"
       }
+    },
+    "opus": {
+      "tag": "v1.6.1",
+      "version": "1.6.1",
+      "commit": "22244de5a79bd1d6d623c32e72bf1954b56235be"
+    },
+    "dav1d": {
+      "tag": "1.5.5",
+      "version": "1.5.5",
+      "commit": "6c7bee685677fd997a431302be4fea8ea4017606"
     }
   }
 }
