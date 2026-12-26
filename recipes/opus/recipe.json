@@ -12,6 +12,7 @@
   "probe": "probe.c",
   "backend": "cmake",
   "options": {
+    "OPUS_PACKAGE_VERSION": "1.6.1",
     "OPUS_BUILD_SHARED_LIBRARY": true,
     "OPUS_BUILD_TESTING": false,
     "OPUS_BUILD_PROGRAMS": false,
