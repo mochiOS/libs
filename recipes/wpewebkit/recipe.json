@@ -84,7 +84,8 @@
   "patches": [
     "mochios.patch",
     "process-manager.patch",
-    "random-source.patch"
+    "random-source.patch",
+    "watchdog.patch"
   ],
   "overlays": {
     "OptionsMochiOS.cmake": "Source/cmake/OptionsMochiOS.cmake",
