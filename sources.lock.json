@@ -216,7 +216,11 @@
     "gstreamer": {
       "tag": "1.26.10",
       "version": "1.26.10",
-      "commit": "bfdc62185e243d3633aa916187a566d03a587792"
+      "commit": "bfdc62185e243d3633aa916187a566d03a587792",
+      "archive": {
+        "url": "https://codeload.github.com/GStreamer/gstreamer/tar.gz/refs/tags/1.26.10",
+        "sha256": "2839c9fa70fd4775d16bf4aa77cf339ca2f59b8e34b0944a832ad56db851b37f"
+      }
     },
     "aom": {
       "tag": "v3.15.3",

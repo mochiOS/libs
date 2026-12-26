@@ -28,4 +28,21 @@ class WPEPort(unittest.TestCase):
         upstream=json.loads((ROOT/'engines/webkit/webkit.lock.json').read_text())
         self.assertEqual(record['archive'],{'url':upstream['url'],'sha256':upstream['sha256']})
         self.assertEqual(record['version'],upstream['version'])
+
+
+class MediaGraph(unittest.TestCase):
+    def test_webkit_and_bootstrap_agree_on_media_backend(self):
+        catalog = libs.read_catalog(ROOT)
+        dependencies = libs.transitive_dependencies(catalog, 'wpewebkit')
+        for name in ('gstreamer', 'aom', 'opus'):
+            self.assertIn(name, dependencies)
+        options = libs.recipe(ROOT, catalog['libraries']['wpewebkit'])['options']
+        bootstrap = (ROOT / 'engines/webkit/cmake/bootstrap.cmake').read_text()
+        for feature in ('ENABLE_VIDEO', 'ENABLE_MEDIA_SOURCE', 'USE_GSTREAMER', 'USE_GSTREAMER_FULL'):
+            self.assertIs(options[feature], True)
+            self.assertIn(f'set({feature} ON CACHE BOOL "" FORCE)', bootstrap)
+        gst = libs.recipe(ROOT, catalog['libraries']['gstreamer'])
+        self.assertIn('gstreamer-full-1.0', gst['pkg_config_modules'])
+        self.assertEqual(gst['options']['gst-full-target-type'], 'shared_library')
+
 if __name__=='__main__':unittest.main()
