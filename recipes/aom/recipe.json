@@ -9,6 +9,7 @@
     "ENABLE_TOOLS": false,
     "ENABLE_DOCS": false
   },
+  "patches": ["worker-sync.patch"],
   "licenses": ["LICENSE", "PATENTS"],
   "shared_libraries": ["libaom.so*"],
   "link_libraries": ["aom"],

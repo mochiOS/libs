@@ -1,0 +1,30 @@
+--- a/aom_util/aom_thread.c
++++ b/aom_util/aom_thread.c
+@@ -86,5 +86,5 @@
+       assert(worker->status_ == AVX_WORKER_STATUS_WORKING);
+       worker->status_ = AVX_WORKER_STATUS_OK;
+-      // signal to the main thread that we're done (for sync())
++      // signal to the main thread that we're done (for aom_worker_sync())
+       pthread_cond_signal(&worker->impl_->condition_);
+     } else {
+@@ -128,5 +128,5 @@
+ }
+ 
+-static int sync(AVxWorker *const worker) {
++static int aom_worker_sync(AVxWorker *const worker) {
+ #if CONFIG_MULTITHREAD
+   change_state(worker, AVX_WORKER_STATUS_OK);
+@@ -189,5 +189,5 @@
+ #endif
+   } else if (worker->status_ > AVX_WORKER_STATUS_OK) {
+-    ok = sync(worker);
++    ok = aom_worker_sync(worker);
+   }
+   assert(!ok || (worker->status_ == AVX_WORKER_STATUS_OK));
+@@ -228,5 +228,5 @@
+ //------------------------------------------------------------------------------
+ 
+-static AVxWorkerInterface g_worker_interface = { init,   reset,   sync,
++static AVxWorkerInterface g_worker_interface = { init,   reset,   aom_worker_sync,
+                                                  launch, execute, end };
+ 
