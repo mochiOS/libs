@@ -50,7 +50,7 @@ def plan(root=ROOT):
     if not sdk['available']: reasons.append('Shared SDK unavailable')
     inputs = {str(path.relative_to(root)): libs.hash_file(path) for path in sorted(engine.rglob('*'))
               if path.is_file() and not any(p in ['build', 'src-cache', '__pycache__'] for p in path.relative_to(engine).parts)}
-    for name in ['webkit.py','webkit_ci.py','webkit_container.py','container_build.py','build_backends.py']:
+    for name in ['webkit.py','webkit_ci.py','webkit_container.py','container_build.py','build_backends.py','build_jobs.py']:
         inputs['tools/'+name] = libs.hash_file(root/'tools'/name)
     identity = libs.identity({'inputs': inputs, 'sdk': sdk, 'dependency_plan': libs.make_plan(root)})
     return dict(format=1, ready=not reasons, build_status='ready' if not reasons else 'blocked',

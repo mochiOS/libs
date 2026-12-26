@@ -13,7 +13,7 @@ COPY tooling/meson-port.json tooling/meson-mochios.patch /opt/libs/tooling/
 RUN /opt/host-tools/bin/python /opt/libs/tools/prepare_meson.py
 ARG LIBS_RUNNER_SHA256
 LABEL org.mochios.libs.runner-sha256=$LIBS_RUNNER_SHA256
-COPY tools/container_build.py tools/build_backends.py /opt/libs/
+COPY tools/container_build.py tools/build_backends.py tools/build_jobs.py /opt/libs/
 COPY tooling/probe /opt/libs/probe
 ENV HOME=/tmp CARGO_NET_OFFLINE=true
 ENTRYPOINT ["python3", "/opt/libs/container_build.py"]

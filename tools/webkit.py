@@ -12,6 +12,8 @@ import tarfile
 import tempfile
 import urllib.request
 
+from build_jobs import build_jobs
+
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ROOT / 'engines/webkit'
 
@@ -202,7 +204,7 @@ def probe(args, env, output):
     """Compile and link C++23, threads, exceptions and an actual shared library; never execute target code."""
     execute(['cmake', '-S', VENDOR / 'cmake/probe', '-B', output, '-G', args.generator,
              f'-DMWK_EXPECT_MOCHIOS={"ON" if args.target == "mochios" else "OFF"}', *cmake_target(args)], env, output / 'configure.log')
-    execute(['cmake', '--build', output, '--parallel', '2'], env, output / 'build.log')
+    execute(['cmake', '--build', output, '--parallel', str(build_jobs())], env, output / 'build.log')
 
 
 def doctor(args, lock, output):
@@ -269,11 +271,13 @@ def main():
     parser.add_argument('--deps-prefix', type=Path, help='Target dependency sysroot (requires target.json for mochiOS)')
     parser.add_argument('--toolchain', type=Path, help='SDK CMake toolchain, required for mochiOS')
     parser.add_argument('--generator', choices=['Ninja'], default='Ninja', help='Pinned WPE requires Ninja')
-    parser.add_argument('--jobs', type=int, default=2)
+    parser.add_argument('--jobs', type=int, default=None)
     parser.add_argument('--budget-gib', type=int, default=25, help='Local build disk budget, not an upstream minimum')
     args = parser.parse_args()
     if sys.version_info < (3, 12):
         parser.error('Python 3.12 or newer is required')
+    if args.jobs is None:
+        args.jobs = build_jobs()
     if args.jobs < 1 or args.budget_gib < 1:
         parser.error('jobs and budget-gib must be positive')
     if args.network and args.command != 'fetch':

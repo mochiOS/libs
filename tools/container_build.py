@@ -11,6 +11,7 @@ import subprocess
 import sys
 
 import build_backends
+from build_jobs import build_jobs
 
 
 def command(args, env=None):
@@ -110,7 +111,7 @@ def main():
               '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_SKIP_RPATH=ON',
               '-DFETCHCONTENT_FULLY_DISCONNECTED=ON', '-DFETCHCONTENT_UPDATES_DISCONNECTED=ON']
     command(['cmake', '-S', '/opt/libs/probe', '-B', work / 'sdk-probe', *common], env)
-    command(['cmake', '--build', work / 'sdk-probe', '--parallel', '2'], env)
+    command(['cmake', '--build', work / 'sdk-probe', '--parallel', str(build_jobs())], env)
     validate_elf(work / 'sdk-probe/libsdk_probe_shared.so', shared=True)
     validate_elf(work / 'sdk-probe/sdk_probe')
     # Some upstream generators modify their source tree; only the disposable copy is writable.
@@ -135,7 +136,7 @@ def main():
              '-DLIBRARY_PREFIX='+str(prefix), '-DLIBRARY_PROBE=/work/library-probe.c',
              '-DLIBRARY_LINKS=' + ';'.join(recipe['link_libraries']),
              '-DLIBRARY_PKGCONFIG=' + ';'.join(recipe.get('pkg_config_modules', []))], consumer_env)
-    command(['cmake', '--build', work / 'library-probe', '--parallel', '2'], consumer_env)
+    command(['cmake', '--build', work / 'library-probe', '--parallel', str(build_jobs())], consumer_env)
     validate_elf(work / 'library-probe/library_probe')
     # Validate every ELF installed by the recipe, not just the declared primary library.
     validate_installed_tree(work/'stage',recipe)

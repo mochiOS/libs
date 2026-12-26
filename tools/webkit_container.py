@@ -43,7 +43,7 @@ def main():
     sdk=Path('/sdk');metadata=json.loads((sdk/'sdk.json').read_text())
     toolchain=sdk/metadata['cmake_toolchain']
     common=['--target','mochios','--toolchain',str(toolchain),'--deps-prefix','/deps',
-            '--cache','/source','--source-root','/work/source','--build-root','/work/engine','--jobs','2']
+            '--cache','/source','--source-root','/work/source','--build-root','/work/engine']
     # doctor and source extraction enforce resource bounds and actual target links.
     subprocess.run([sys.executable,root/'tools/webkit.py','doctor',*common],check=True)
     subprocess.run([sys.executable,root/'tools/webkit.py','prepare',*common],check=True)
@@ -64,7 +64,7 @@ def main():
         '-DCMAKE_TOOLCHAIN_FILE='+str(toolchain),'-DCMAKE_FIND_ROOT_PATH='+str(installed)+';/deps;'+str(sdk/metadata['sysroot']),
         '-DMWK_BUILD_ENGINE=ON','-DBUILD_TESTING=OFF','-DCMAKE_INSTALL_PREFIX=/usr',
         '-DCMAKE_SKIP_RPATH=ON','-DMWK_BACKEND_SOURCES='+';'.join(map(str,backend))],env,work/'adapter-configure.log')
-    webkit.execute(['cmake','--build',build,'--parallel','2'],env,work/'adapter-build.log')
+    webkit.execute(['cmake','--build',build,'--parallel',str(webkit.build_jobs())],env,work/'adapter-build.log')
     stage=work/'stage';stage.mkdir(exist_ok=True)
     webkit.execute(['cmake','--install',build],dict(env,DESTDIR=str(stage)),work/'adapter-install.log')
     library=stage/'usr/lib/libwebkit.so.1'
