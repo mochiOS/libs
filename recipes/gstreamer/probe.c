@@ -1,7 +1,7 @@
 #include <gst/gst.h>
 
 int main(void) {
-    const char *elements[] = {"appsrc", "appsink", "matroskademux", "opusdec",
+    const char *elements[] = {"appsrc", "appsink", "matroskademux", "av1dec", "opusdec",
                               "audioconvert", "videoconvert", "playbin3"};
     if (!gst_init_check(NULL, NULL, NULL)) return 1;
     for (unsigned i = 0; i < G_N_ELEMENTS(elements); ++i) {

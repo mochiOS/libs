@@ -20,7 +20,7 @@
 +    elif project_name == 'gst-plugins-good'
 +      default_options += ['matroska=enabled', 'isomp4=enabled', 'audioparsers=enabled']
 +    elif project_name == 'gst-plugins-bad'
-+      default_options += ['videoparsers=enabled', 'opus=enabled']
++      default_options += ['videoparsers=enabled', 'opus=enabled', 'aom=enabled']
 +    endif
 +  endif
  

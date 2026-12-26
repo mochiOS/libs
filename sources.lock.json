@@ -213,15 +213,15 @@
       "version": "1.6.1",
       "commit": "22244de5a79bd1d6d623c32e72bf1954b56235be"
     },
-    "dav1d": {
-      "tag": "1.5.5",
-      "version": "1.5.5",
-      "commit": "6c7bee685677fd997a431302be4fea8ea4017606"
-    },
     "gstreamer": {
       "tag": "1.26.10",
       "version": "1.26.10",
       "commit": "bfdc62185e243d3633aa916187a566d03a587792"
+    },
+    "aom": {
+      "tag": "v3.15.3",
+      "version": "3.15.3",
+      "commit": "b141d9c45db236335351c8a4b2a14b3ade27c937"
     }
   }
 }

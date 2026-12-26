@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "backend": "cmake",
+  "options": {
+    "AOM_TARGET_CPU": "generic",
+    "ENABLE_APPS": false,
+    "ENABLE_EXAMPLES": false,
+    "ENABLE_TESTS": false,
+    "ENABLE_TOOLS": false,
+    "ENABLE_DOCS": false
+  },
+  "licenses": ["LICENSE", "PATENTS"],
+  "shared_libraries": ["libaom.so*"],
+  "link_libraries": ["aom"],
+  "probe": "probe.c"
+}
