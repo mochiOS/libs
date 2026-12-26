@@ -15,13 +15,25 @@
 +    default_options += ['default_library=static']
 +    if project_name == 'gst-plugins-base'
 +      default_options += ['app=enabled', 'audioconvert=enabled', 'audioresample=enabled',
-+        'playback=enabled', 'typefind=enabled', 'videoconvertscale=enabled',
++        'audiomixer=enabled', 'playback=enabled', 'typefind=enabled', 'videoconvertscale=enabled',
 +        'videorate=enabled', 'volume=enabled', 'opus=enabled']
 +    elif project_name == 'gst-plugins-good'
-+      default_options += ['vpx=enabled', 'matroska=enabled', 'isomp4=enabled', 'audioparsers=enabled']
++      default_options += ['autodetect=enabled', 'vpx=enabled', 'matroska=enabled', 'deinterlace=enabled', 'isomp4=enabled', 'audioparsers=enabled']
 +    elif project_name == 'gst-plugins-bad'
 +      default_options += ['videoparsers=enabled', 'opus=enabled', 'aom=enabled']
 +    endif
 +  endif
  
    if match_gst_version
+--- a/subprojects/gstreamer/gst/gst.c
++++ b/subprojects/gstreamer/gst/gst.c
+@@ -119,6 +119,9 @@
+ #endif
+ #endif
+ 
++/* mochiOS links the registry and all selected plug-ins into this DSO.
++ * Do not rely on lookup in the main executable for registration. */
++#define GST_FULL_STATIC_COMPILATION 1
+ #ifdef GST_FULL_STATIC_COMPILATION
+ void gst_init_static_plugins ();
+ #endif

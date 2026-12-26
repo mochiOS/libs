@@ -1,5 +1,5 @@
 // Native WPE implementation of the provisional mochiOS WebKit ABI.
-// Uses real WebKit snapshots; it never fabricates pixels or load success.
+// Consume WPE headless frames directly and fall back to snapshots for other buffers.
 #include "mochios/webkit.h"
 #include <wpe/webkit.h>
 #include <wpe/wpe-platform.h>
@@ -31,7 +31,8 @@ struct mwk_context {
 struct mwk_view {
     mwk_context* context; uint64_t id, navigation = 0, highest = 0;
     WebKitWebView* web = nullptr;
-    uint64_t snapshotNavigation = 0;
+    uint64_t snapshotNavigation = 0, snapshotSerial = 0;
+    bool streaming = false;
     bool stopping = false;
     bool prepare = false, prepared = false;
     std::deque<Pending> pending;
@@ -77,12 +78,48 @@ static void emit(mwk_view* v, uint32_t type, const char* text = "", mwk_status s
     v->context->options.event(v->context->options.user, &event);
 }
 static void release_view(mwk_view* v) { if (!--v->references) delete v; }
+// Copy while the producer still owns the buffer. Leased frames must survive
+// WPE recycling the SHM on the next presentation.
+static void publish_pixels(mwk_view* v, int w, int h, size_t stride, GBytes* data) {
+    gsize length = 0;
+    auto* bytes = static_cast<const uint8_t*>(g_bytes_get_data(data, &length));
+    if (bytes && w > 0 && h > 0 && w <= 8192 && h <= 8192 && static_cast<size_t>(w) * h <= 16*1024*1024 && stride >= static_cast<size_t>(w) * 4 && stride <= length / static_cast<size_t>(h)) {
+        auto frame = std::make_unique<mwk_frame_ref>();
+        frame->width = w; frame->height = h; frame->scale = v->scale; frame->serial = ++v->serial;
+        frame->pixels = std::make_shared<std::vector<uint8_t>>(static_cast<size_t>(w) * h * 4);
+        // WPE ARGB8888 uses premultiplied BGRA8 on the native x86_64 port.
+        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+            auto* src = bytes + static_cast<size_t>(y) * stride + x * 4;
+            auto* dst = frame->pixels->data() + (static_cast<size_t>(y) * w + x) * 4;
+            dst[0] = src[2]; dst[1] = src[1]; dst[2] = src[0]; dst[3] = src[3];
+        }
+        v->latest = std::move(frame); emit(v, MWK_EVENT_FRAME_AVAILABLE);
+    } else emit(v, MWK_EVENT_FAILED, "Invalid WebKit snapshot dimensions", MWK_ENGINE_ERROR);
+}
+
+static void rendered(WPEView*, WPEBuffer* buffer, mwk_view* v) {
+    if (!v->committed || v->failed || !v->web) return;
+    if (!WPE_IS_BUFFER_SHM(buffer) || wpe_buffer_shm_get_format(WPE_BUFFER_SHM(buffer)) != WPE_PIXEL_FORMAT_ARGB8888) {
+        v->streaming = false;
+        v->dirty = true;
+        return;
+    }
+    auto* shm = WPE_BUFFER_SHM(buffer);
+    try {
+        publish_pixels(v, wpe_buffer_get_width(buffer), wpe_buffer_get_height(buffer),
+                       wpe_buffer_shm_get_stride(shm), wpe_buffer_shm_get_data(shm));
+        v->streaming = true;
+        v->dirty = false;
+    } catch (...) {
+        emit(v, MWK_EVENT_FAILED, "Could not allocate a WPE frame", MWK_ENGINE_ERROR);
+    }
+}
 static void snapshot_done(GObject* object, GAsyncResult* result, gpointer data) {
     auto* v = static_cast<mwk_view*>(data);
     GError* error = nullptr;
     WebKitImage* image = webkit_web_view_get_snapshot_finish(WEBKIT_WEB_VIEW(object), result, &error);
     v->snapshot = false; --v->context->snapshots;
-    if (v->snapshotNavigation != v->navigation || v->failed) {
+    if (v->snapshotNavigation != v->navigation || v->snapshotSerial != v->serial || v->failed) {
         if (image) g_object_unref(image);
         g_clear_error(&error); release_view(v); return;
     }
@@ -90,20 +127,7 @@ static void snapshot_done(GObject* object, GAsyncResult* result, gpointer data) 
     if (image && v->web) {
         auto w = webkit_image_get_width(image), h = webkit_image_get_height(image);
         auto stride = webkit_image_get_stride(image);
-        gsize length = 0;
-        auto* bytes = static_cast<const uint8_t*>(g_bytes_get_data(webkit_image_as_bytes(image), &length));
-        if (w > 0 && h > 0 && w <= 8192 && h <= 8192 && static_cast<size_t>(w) * h <= 16*1024*1024 && stride >= static_cast<size_t>(w) * 4 && length >= static_cast<size_t>(stride) * h) {
-            auto frame = std::make_unique<mwk_frame_ref>();
-            frame->width = w; frame->height = h; frame->scale = v->scale; frame->serial = ++v->serial;
-            frame->pixels = std::make_shared<std::vector<uint8_t>>(static_cast<size_t>(w) * h * 4);
-            // WebKitImage uses premultiplied BGRA8 on the native x86_64 port.
-            for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
-                auto* src = bytes + static_cast<size_t>(y) * stride + x * 4;
-                auto* dst = frame->pixels->data() + (static_cast<size_t>(y) * w + x) * 4;
-                dst[0] = src[2]; dst[1] = src[1]; dst[2] = src[0]; dst[3] = src[3];
-            }
-            v->latest = std::move(frame); emit(v, MWK_EVENT_FRAME_AVAILABLE);
-        } else emit(v, MWK_EVENT_FAILED, "Invalid WebKit snapshot dimensions", MWK_ENGINE_ERROR);
+        publish_pixels(v, w, h, stride, webkit_image_as_bytes(image));
     } else if (v->web && error && !g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
         emit(v, MWK_EVENT_FAILED, error->message, MWK_ENGINE_ERROR);
     } catch (...) { if (v->web) emit(v, MWK_EVENT_FAILED, "Could not allocate a WebKit frame", MWK_ENGINE_ERROR); }
@@ -183,7 +207,7 @@ static mwk_status view_create(mwk_context* c, uint64_t id, mwk_view** output) {
         v->loading = false; v->failed = true; emit(v, MWK_EVENT_PROCESS_EXITED, "Web content process terminated", MWK_ENGINE_ERROR);
     }), v.get());
     auto* platform = webkit_web_view_get_wpe_view(v->web);
-    g_signal_connect(platform, "buffer-rendered", G_CALLBACK(+[](WPEView*, WPEBuffer*, mwk_view* v) { v->dirty = true; }), v.get());
+    g_signal_connect(platform, "buffer-rendered", G_CALLBACK(rendered), v.get());
     wpe_toplevel_resize(wpe_view_get_toplevel(platform), 800, 600);
     c->views.push_back(v.get()); *output = v.release(); return MWK_OK;
 }
@@ -249,7 +273,7 @@ static mwk_status dispatch(mwk_context* c, uint32_t budget) {
             }
             if (!v->loading || next.type == MWK_COMMAND_ZOOM || next.type == MWK_COMMAND_STOP) {
                 auto op = std::move(next); v->pending.pop_front();
-                if (op.type <= MWK_COMMAND_RELOAD || op.type == MWK_COMMAND_LOAD_HTML) { v->stopping = false; v->navigation = op.id; v->failed = false; v->committed = false; v->hostHTML = op.type == MWK_COMMAND_LOAD_HTML; v->loading = true; }
+                if (op.type <= MWK_COMMAND_RELOAD || op.type == MWK_COMMAND_LOAD_HTML) { v->stopping = false; v->navigation = op.id; v->failed = false; v->committed = false; v->streaming = false; v->hostHTML = op.type == MWK_COMMAND_LOAD_HTML; v->loading = true; }
                 switch (op.type) {
                 case MWK_COMMAND_NAVIGATE: webkit_web_view_load_uri(v->web, op.text.c_str()); break;
                 case MWK_COMMAND_LOAD_HTML: webkit_web_view_load_html(v->web, op.text.c_str(), "about:blank"); break;
@@ -261,8 +285,8 @@ static mwk_status dispatch(mwk_context* c, uint32_t budget) {
                 }
             }
         }
-        if (v->dirty && !v->snapshot && v->committed && !v->failed) {
-            v->snapshotNavigation = v->navigation;
+        if (v->dirty && !v->streaming && !v->snapshot && v->committed && !v->failed) {
+            v->snapshotNavigation = v->navigation; v->snapshotSerial = v->serial;
             v->dirty = false; v->snapshot = true; ++v->references; ++c->snapshots;
             webkit_web_view_get_snapshot(v->web, WEBKIT_SNAPSHOT_REGION_VISIBLE, WEBKIT_SNAPSHOT_OPTIONS_NONE, v->cancellation, snapshot_done, v);
         }
