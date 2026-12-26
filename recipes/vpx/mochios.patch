@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -443,6 +443,12 @@
+     for opt do
+         optval="${opt#*=}"
+         case "$opt" in
++        --host=x86_64-unknown-mochios)
++          # The SDK driver supplies the target and invokes the ELF linker.
++          LD="$CC"
++          process_common_cmdline --target=generic-gnu
++          ;;
++        --build=x86_64-pc-linux-gnu) ;;
+         --disable-codecs)
+           for c in ${CODEC_FAMILIES}; do disable_codec $c; done
+           ;;
+--- a/vpx_util/vpx_thread.c
++++ b/vpx_util/vpx_thread.c
+@@ -122,7 +122,7 @@
+   worker->status_ = VPX_WORKER_STATUS_NOT_OK;
+ }
+ 
+-static int sync(VPxWorker *const worker) {
++static int worker_sync(VPxWorker *const worker) {
+ #if CONFIG_MULTITHREAD
+   change_state(worker, VPX_WORKER_STATUS_OK);
+ #endif
+@@ -162,7 +162,7 @@
+     worker->status_ = VPX_WORKER_STATUS_OK;
+ #endif
+   } else if (worker->status_ > VPX_WORKER_STATUS_OK) {
+-    ok = sync(worker);
++    ok = worker_sync(worker);
+   }
+   assert(!ok || (worker->status_ == VPX_WORKER_STATUS_OK));
+   return ok;
+@@ -201,7 +201,7 @@
+ 
+ //------------------------------------------------------------------------------
+ 
+-static VPxWorkerInterface g_worker_interface = { init,   reset,   sync,
++static VPxWorkerInterface g_worker_interface = { init,   reset,   worker_sync,
+                                                  launch, execute, end };
+ 
+ int vpx_set_worker_interface(const VPxWorkerInterface *const winterface) {

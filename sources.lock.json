@@ -226,6 +226,15 @@
       "tag": "v3.15.3",
       "version": "3.15.3",
       "commit": "b141d9c45db236335351c8a4b2a14b3ade27c937"
+    },
+    "vpx": {
+      "tag": "v1.17.0",
+      "version": "1.17.0",
+      "commit": "6df3ec34557879fff673706f4a1d9fbd0f3a6f0e",
+      "archive": {
+        "url": "https://codeload.github.com/webmproject/libvpx/tar.gz/refs/tags/v1.17.0",
+        "sha256": "1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a"
+      }
     }
   }
 }

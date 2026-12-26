@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "backend": "autotools",
+  "configure": [
+    "--disable-examples",
+    "--disable-tools",
+    "--disable-docs",
+    "--disable-unit-tests",
+    "--disable-vp8-encoder",
+    "--disable-vp9-encoder",
+    "--disable-webm-io",
+    "--disable-runtime-cpu-detect",
+    "--disable-install-bins"
+  ],
+  "patches": [
+    "mochios.patch"
+  ],
+  "licenses": [
+    "LICENSE",
+    "PATENTS"
+  ],
+  "shared_libraries": [
+    "libvpx.so*"
+  ],
+  "link_libraries": [
+    "vpx"
+  ],
+  "pkg_config_modules": [
+    "vpx"
+  ],
+  "probe": "probe.c"
+}

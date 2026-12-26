@@ -34,7 +34,7 @@ class MediaGraph(unittest.TestCase):
     def test_webkit_and_bootstrap_agree_on_media_backend(self):
         catalog = libs.read_catalog(ROOT)
         dependencies = libs.transitive_dependencies(catalog, 'wpewebkit')
-        for name in ('gstreamer', 'aom', 'opus'):
+        for name in ('gstreamer', 'aom', 'opus', 'vpx'):
             self.assertIn(name, dependencies)
         options = libs.recipe(ROOT, catalog['libraries']['wpewebkit'])['options']
         bootstrap = (ROOT / 'engines/webkit/cmake/bootstrap.cmake').read_text()

@@ -18,7 +18,7 @@
 +        'playback=enabled', 'typefind=enabled', 'videoconvertscale=enabled',
 +        'videorate=enabled', 'volume=enabled', 'opus=enabled']
 +    elif project_name == 'gst-plugins-good'
-+      default_options += ['matroska=enabled', 'isomp4=enabled', 'audioparsers=enabled']
++      default_options += ['vpx=enabled', 'matroska=enabled', 'isomp4=enabled', 'audioparsers=enabled']
 +    elif project_name == 'gst-plugins-bad'
 +      default_options += ['videoparsers=enabled', 'opus=enabled', 'aom=enabled']
 +    endif
