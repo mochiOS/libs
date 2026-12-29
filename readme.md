@@ -1,4 +1,4 @@
-## mochiOS Libraries Build Environment ##
+# mochiOS Libraries Build Environment
 This repository maintains the build infrastructure and library definitions
 for third-party libraries targeting mochiOS.
 
@@ -37,7 +37,7 @@ The standard plan includes wpewebkit (WPE engine) and webkit (mochiOS adapter
 and helpers). Both are eligible for development prereleases through the
 library-release approval gate. Before approving a new WebKit build, verify
 the signed helpers, font delegation and local page rendering on mochiOS as
-described in engines/webkit/README.md. System image staging consumes the
+described in the [WebKit guide](engines/webkit/readme.md). System image staging consumes the
 verified dependency prefix through tools/package_webkit.py.
 
 
