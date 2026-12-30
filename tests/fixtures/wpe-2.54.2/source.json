@@ -32,6 +32,7 @@
     "Source/WebKit/UIProcess/Launcher/glib/ProcessLauncherGLib.cpp": "a9d3ae65043e3d6a7871de71a125405b9cc13c9085d8804fd6bc4af7eef5f832",
     "Source/WebKit/WPEPlatform/wpe/WPEProcessManager.h": "7b1a4af7938f692f8a5603a2f96ebb74aad44b490a642a976dd512cf0c66f39a",
     "Source/WebKit/WPEPlatform/wpe/WPEDefines.h": "99d7e0015e7a4359460d3a636de421d69a94841dcabf5ace8fff65775bf31de5",
-    "Source/WebKit/Platform/IPC/unix/ConnectionUnix.cpp": "6eb6b3a0058bc01b78d1dada38f4dd13fb551475615bf2d4e5a3bfa9e60dcb0a"
+    "Source/WebKit/Platform/IPC/unix/ConnectionUnix.cpp": "6eb6b3a0058bc01b78d1dada38f4dd13fb551475615bf2d4e5a3bfa9e60dcb0a",
+    "Source/WebKit/WebProcess/WebProcess.cpp": "f804e68a9ebc9d2e0ef08a5abe375a51b0fedeca52442966960ca6968e64162d"
   }
 }

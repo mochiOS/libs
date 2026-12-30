@@ -300,7 +300,7 @@ def sdk_lock(root=ROOT):
 
 def runner_identity(root):
     """Identify the trusted runner/probe implementation embedded in the builder image."""
-    return identity({str(p.relative_to(root)): hash_file(p) for p in [root / 'tools/container_build.py', root / 'tools/build_backends.py', root / 'tooling/host-requirements.txt', root / 'tools/prepare_meson.py', root / 'tooling/meson-port.json', root / 'tooling/meson-mochios.patch', *sorted((root / 'tooling/probe').glob('*'))]})
+    return identity({str(p.relative_to(root)): hash_file(p) for p in [root / 'tools/container_build.py', root / 'tools/build_backends.py', root / 'tools/build_jobs.py', root / 'tooling/host-requirements.txt', root / 'tools/prepare_meson.py', root / 'tooling/meson-port.json', root / 'tooling/meson-mochios.patch', *sorted((root / 'tooling/probe').glob('*'))]})
 
 
 def package_pin(root, name, library, source, dependencies, legacy):

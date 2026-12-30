@@ -3,6 +3,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from build_jobs import build_jobs
+
 
 def invoke(argv, env, cwd=None):
     """Run fixed argv without a shell and propagate the original failing command."""
@@ -65,18 +67,19 @@ def build(recipe, source, work, sdk, sysroot, dependencies, common, env):
         invoke(['patch', '--batch', '--fuzz=0', '-p1', '-i', work/'recipe-assets'/patch], env, cwd=source)
     apply_overlays(recipe,source,work/'recipe-assets')
     source = source/recipe.get('subdirectory', '.')
+    jobs = str(build_jobs())
     if backend == 'cmake':
         options = [f'-D{name}=' + (('ON' if value else 'OFF') if isinstance(value, bool) else str(value))
                    for name, value in recipe['options'].items()]
         invoke(['cmake', '-S', source, '-B', build, *common, '-DCMAKE_INSTALL_PREFIX=/usr',
                 '-DCMAKE_INSTALL_LIBDIR=lib', '-DCMAKE_POSITION_INDEPENDENT_CODE=ON', '-DBUILD_SHARED_LIBS=ON', *options], env)
-        invoke(['cmake', '--build', build, '--parallel', '2'], env)
+        invoke(['cmake', '--build', build, '--parallel', jobs], env)
     elif backend == 'meson':
         cross = cross_file(sdk, sysroot, dependencies, work/'meson-cross.ini')
         options = [f'-D{name}=' + (str(value).lower() if isinstance(value, bool) else str(value)) for name, value in recipe['options'].items()]
         invoke(['meson', 'setup', build, source, '--cross-file', cross, '--wrap-mode=nodownload',
                 '--prefix=/usr', '--libdir=lib', '--buildtype=release', '--default-library=shared', '-Db_lundef=false', *options], env)
-        invoke(['meson', 'compile', '-C', build, '-j', '2'], env)
+        invoke(['meson', 'compile', '-C', build, '-j', jobs], env)
     elif backend == 'autotools':
         build.mkdir(exist_ok=True)
         env = dict(env, **{name: str(sdk/path) for name, path in {
@@ -89,8 +92,8 @@ def build(recipe, source, work, sdk, sysroot, dependencies, common, env):
                 '--prefix=/usr', '--libdir=/usr/lib', '--enable-shared', '--disable-static', *recipe['configure']], env, cwd=build)
         targets = recipe.get('build_targets', [])
         subdirs = recipe.get('build_subdirs', [])
-        if targets or not subdirs: invoke(['make', '-j2', *targets], env, cwd=build)
-        for directory in subdirs: invoke(['make', '-C', directory, '-j2'], env, cwd=build)
+        if targets or not subdirs: invoke(['make', '-j' + jobs, *targets], env, cwd=build)
+        for directory in subdirs: invoke(['make', '-C', directory, '-j' + jobs], env, cwd=build)
     else:
         raise ValueError('Unsupported build backend')
     if stage.is_symlink(): raise ValueError('Invalid install root')

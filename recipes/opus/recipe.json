@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "licenses": [
+    "COPYING"
+  ],
+  "shared_libraries": [
+    "libopus.so*"
+  ],
+  "link_libraries": [
+    "opus"
+  ],
+  "probe": "probe.c",
+  "backend": "cmake",
+  "options": {
+    "OPUS_PACKAGE_VERSION": "1.6.1",
+    "OPUS_BUILD_SHARED_LIBRARY": true,
+    "OPUS_BUILD_TESTING": false,
+    "OPUS_BUILD_PROGRAMS": false,
+    "OPUS_HARDENING": true,
+    "OPUS_STACK_PROTECTOR": false,
+    "OPUS_FORTIFY_SOURCE": false
+  }
+}

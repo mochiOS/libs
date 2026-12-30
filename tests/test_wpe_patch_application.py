@@ -33,3 +33,9 @@ class FullReleasePatch(unittest.TestCase):
             ipc = (work / 'Source/WebKit/Platform/IPC/unix/ConnectionUnix.cpp').read_text()
             self.assertIn('recvmsg(socketDescriptor, &message, 0)', ipc)
             self.assertIn('sendmsg(socketDescriptor(), &message, MSG_NOSIGNAL)', ipc)
+            process = (work / 'Source/WebKit/WebProcess/WebProcess.cpp').read_text()
+            watchdog = process.split('static void crashAfter10Seconds', 1)[1].split('    });', 1)[0]
+            self.assertIn('watchdogDelay = 10_s', watchdog)
+            native = watchdog.split('#if OS(MOCHIOS)', 1)[1].split('#else', 1)[0]
+            self.assertIn('terminateProcess(EXIT_FAILURE)', native)
+            self.assertNotIn('g_error(', native)

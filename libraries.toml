@@ -180,16 +180,16 @@ dependencies = ["glib", "glib-networking", "nghttp2", "sqlite", "libpsl", "zlib"
 git = "https://github.com/WebKit/WebKit.git"
 tag_pattern = '^wpewebkit-(?P<version>[0-9]+\.[0-9]*[02468]\.[0-9]+)$'
 source_archive = "https://wpewebkit.org/releases/wpewebkit-{version}.tar.xz"
-revision = 6
+revision = 9
 enabled = true
 recipe = "recipes/wpewebkit/recipe.json"
-dependencies = ["glib", "harfbuzz", "icu", "libjpeg-turbo", "epoxy", "libgcrypt", "libsoup", "libtasn1", "xkbcommon", "libxml2", "libpng", "sqlite", "libwebp", "zlib", "freetype", "fontconfig", "expat"]
+dependencies = ["gstreamer", "glib", "harfbuzz", "icu", "libjpeg-turbo", "epoxy", "libgcrypt", "libsoup", "libtasn1", "xkbcommon", "libxml2", "libpng", "sqlite", "libwebp", "zlib", "freetype", "fontconfig", "expat"]
 
 [libraries.webkit]
 git = "https://github.com/WebKit/WebKit.git"
 tag_pattern = '^wpewebkit-(?P<version>[0-9]+\.[0-9]*[02468]\.[0-9]+)$'
 source_archive = "https://wpewebkit.org/releases/wpewebkit-{version}.tar.xz"
-revision = 13
+revision = 16
 enabled = true
 recipe = "engines/webkit/recipe.json"
 dependencies = ["wpewebkit"]
@@ -269,4 +269,38 @@ tag_pattern = '^xkbcommon-(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
 revision = 1
 enabled = true
 recipe = "recipes/xkbcommon/recipe.json"
+dependencies = []
+
+[libraries.opus]
+git = "https://github.com/xiph/opus.git"
+tag_pattern = '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+revision = 1
+enabled = true
+recipe = "recipes/opus/recipe.json"
+dependencies = []
+
+[libraries.aom]
+git = "https://aomedia.googlesource.com/aom"
+tag_pattern = '^v(?P<version>3\.[0-9]+\.[0-9]+)$'
+revision = 1
+enabled = true
+recipe = "recipes/aom/recipe.json"
+dependencies = []
+
+[libraries.gstreamer]
+source_archive = "https://codeload.github.com/GStreamer/gstreamer/tar.gz/refs/tags/{version}"
+git = "https://github.com/GStreamer/gstreamer.git"
+tag_pattern = '^(?P<version>1\.26\.[0-9]+)$'
+revision = 3
+enabled = true
+recipe = "recipes/gstreamer/recipe.json"
+dependencies = ["glib", "opus", "aom", "vpx", "zlib"]
+
+[libraries.vpx]
+source_archive = "https://codeload.github.com/webmproject/libvpx/tar.gz/refs/tags/v{version}"
+git = "https://github.com/webmproject/libvpx.git"
+tag_pattern = '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+revision = 1
+enabled = true
+recipe = "recipes/vpx/recipe.json"
 dependencies = []

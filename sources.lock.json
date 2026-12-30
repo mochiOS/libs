@@ -207,6 +207,34 @@
         "url": "https://wpewebkit.org/releases/wpewebkit-2.54.2.tar.xz",
         "sha256": "f3284e19e47fcb5ac8c63c2e1c113dbd65b2423eb8a545f5b345707829004f56"
       }
+    },
+    "opus": {
+      "tag": "v1.6.1",
+      "version": "1.6.1",
+      "commit": "22244de5a79bd1d6d623c32e72bf1954b56235be"
+    },
+    "gstreamer": {
+      "tag": "1.26.10",
+      "version": "1.26.10",
+      "commit": "bfdc62185e243d3633aa916187a566d03a587792",
+      "archive": {
+        "url": "https://codeload.github.com/GStreamer/gstreamer/tar.gz/refs/tags/1.26.10",
+        "sha256": "2839c9fa70fd4775d16bf4aa77cf339ca2f59b8e34b0944a832ad56db851b37f"
+      }
+    },
+    "aom": {
+      "tag": "v3.15.3",
+      "version": "3.15.3",
+      "commit": "b141d9c45db236335351c8a4b2a14b3ade27c937"
+    },
+    "vpx": {
+      "tag": "v1.17.0",
+      "version": "1.17.0",
+      "commit": "6df3ec34557879fff673706f4a1d9fbd0f3a6f0e",
+      "archive": {
+        "url": "https://codeload.github.com/webmproject/libvpx/tar.gz/refs/tags/v1.17.0",
+        "sha256": "1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a"
+      }
     }
   }
 }

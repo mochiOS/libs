@@ -8,11 +8,13 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 spec = importlib.util.spec_from_file_location('webkit_build', Path(__file__).resolve().parents[1] / 'tools/webkit.py')
 webkit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(webkit)
